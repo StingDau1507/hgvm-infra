@@ -33,5 +33,5 @@ for i in $(seq 1 60); do st=$(docker inspect -f '{{.State.Health.Status}}' hgvm-
 echo "   health=$st"
 curl -s --resolve phim.hgvm.io.vn:443:192.168.88.242 https://phim.hgvm.io.vn/healthz; echo
 rm -f /run/hgvm-role/maintenance
-[ "$st" = healthy ] || { echo "WEB KHÔNG KHOẺ – quay lại: bash ~/hgvm-ha/rollback-code-home.sh $TS $C"; exit 1; }
-echo "XONG. Quay lại nếu cần: bash ~/hgvm-ha/rollback-code-home.sh $TS $C"
+[ "$st" = healthy ] || { echo "WEB KHÔNG KHOẺ – quay lại: bash ~/hgvm-ha/role/rollback-code-home.sh $TS $C"; exit 1; }
+echo "XONG. Quay lại nếu cần: bash ~/hgvm-ha/role/rollback-code-home.sh $TS $C"
