@@ -1,0 +1,11 @@
+--- Caddyfile.current	2026-12-04 12:59:54.676186377 +0000
++++ Caddyfile.new	2026-12-04 13:00:03.538927961 +0000
+@@ -1,3 +1,8 @@
++# Toàn cục – thêm H1: cấp/gia hạn chứng chỉ bằng DNS-01 qua Cloudflare (token trong biến môi trường, không ghi ở đây)
++{
++    acme_dns cloudflare {env.CF_API_TOKEN}
++}
++
+ home.vuminh.online, hgvm.io.vn, www.hgvm.io.vn {
+     log {
+         output file /data/logs/home.log {

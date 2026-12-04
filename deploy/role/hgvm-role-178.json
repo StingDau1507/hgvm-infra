@@ -1,0 +1,2 @@
+{"me": "178", "lease_dir": "/mnt/xpen240-backup/brain", "run_dir": "/run/hgvm-role", "hooks_dir": "/etc/hgvm-role/hooks",
+ "peer_ips": ["192.168.88.242", "192.168.88.243"], "gateway": "192.168.88.1"}

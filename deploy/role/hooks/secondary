@@ -1,0 +1,3 @@
+#!/bin/sh
+# hgvm-role gọi: $0 <vai_cũ> <vai_mới>
+exec /usr/local/lib/hgvm-role/role-web.sh secondary

@@ -1,0 +1,39 @@
+# Caddy trên .178 (vuminh-youtube). Chứng chỉ: DNS-01 Cloudflare cho mọi site (token trong /srv/yt/secrets/cloudflare.env).
+{
+    acme_dns cloudflare {env.CF_API_TOKEN}
+}
+
+phim.vuminh.online, phim.hgvm.io.vn {
+    log {
+        output file /data/logs/phim.log {
+            roll_size 10mb
+            roll_keep 10
+            roll_keep_for 720h
+        }
+    }
+    route {
+        # Ngoai mang nha: chi mo 4 file cong khai de Chrome cai duoc app (Google xac minh khi cai)
+        @outside {
+            not remote_ip 192.168.88.0/24 192.168.40.0/24 100.64.0.0/10
+            not path /manifest.webmanifest /icon-192.png /icon-512.png /.well-known/assetlinks.json
+        }
+        respond @outside "Chi truy cap duoc trong mang nha" 403
+        reverse_proxy /api/stream/* hgvm-movie:8000 {
+            flush_interval -1
+        }
+        reverse_proxy hgvm-movie:8000
+    }
+}
+
+# Các site phụ thuộc vuminh-home: khi .178 giữ VIP nghĩa là máy chính đang tắt -> báo rõ thay vì lỗi kết nối.
+home.vuminh.online, hgvm.io.vn, www.hgvm.io.vn, nas240.vuminh.online, nas250.vuminh.online, netbird.hgvm.io.vn {
+    log {
+        output file /data/logs/maychinh.log {
+            roll_size 10mb
+            roll_keep 5
+            roll_keep_for 720h
+        }
+    }
+    header Content-Type "text/plain; charset=utf-8"
+    respond "May chinh HGVM (vuminh-home) dang tat. Chi xem phim tai https://phim.hgvm.io.vn" 503
+}

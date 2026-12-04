@@ -1,0 +1,42 @@
+# HGVM trên .178 (vuminh-youtube) – chế độ DỰ PHÒNG. Chạy: docker compose -f ~/hgvm-yt/deploy/hgvm-178/docker-compose.yml up -d
+# Image build từ ~/hgvm-yt/src (mã gốc, git). Không NVIDIA; VAAPI UHD 630. NAS chỉ đọc.
+name: hgvm
+services:
+  hgvm-movie:
+    build: ../../src
+    image: hgvm-movie:178
+    container_name: hgvm-movie
+    restart: unless-stopped
+    env_file:
+      - /srv/yt/secrets/hgvm.env              # chép từ vuminh-home, Telegram/NetBird để trống
+      - path: /srv/yt/secrets/hgvm-brain.env  # chỉ cần khi làm đầu não (Telegram…); thiếu thì bỏ qua
+        required: false
+    environment:
+      # Vai trò do hgvm-role quyết (hook role-web.sh): brain -> 0/1, secondary -> 1/0. Mặc định = dự phòng.
+      HGVM_STANDBY: "${HGVM_STANDBY:-1}"
+      HGVM_SCHEDULER: "${HGVM_SCHEDULER:-0}"
+      HGVM_ROOTS: xpen240=/media/xpen240,xpen250=/media/xpen250
+      HGVM_HOST_ROOTS: xpen240=/mnt/xpen240,xpen250=/mnt/xpen250
+      HGVM_MOVIE_DIRS: xpen240:Movies,xpen240:Media
+      HGVM_VAAPI_DEVICE: /dev/dri/renderD128  # Intel UHD 630
+      HGVM_MAX_TRANSCODES: "3"                # UHD 630 yếu hơn vuminh-home (6)
+      HGVM_TRANSLATE_URL: ""                  # không có Ollama trên .178
+      TZ: Asia/Ho_Chi_Minh
+    user: "1000:1000"
+    group_add: ["44", "993"]                  # video, render
+    devices:
+      - /dev/dri:/dev/dri
+    volumes:
+      - { type: bind, source: /mnt/xpen240, target: /media/xpen240, read_only: true, bind: { propagation: rslave } }
+      - { type: bind, source: /mnt/xpen250, target: /media/xpen250, read_only: true, bind: { propagation: rslave } }
+      - /home/vuminh/hgvm-data:/data
+    ports:
+      - "127.0.0.1:8090:8000"
+    networks: [hgvm]
+    security_opt: ["no-new-privileges:true"]
+    stop_grace_period: 15s
+    logging: { driver: json-file, options: { max-size: "10m", max-file: "5" } }
+
+networks:
+  hgvm:
+    name: hgvm                                # Caddy trên .178 sẽ nối vào mạng này

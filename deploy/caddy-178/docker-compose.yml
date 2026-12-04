@@ -1,0 +1,18 @@
+# Caddy trên .178. Chạy: docker compose -f ~/hgvm-yt/deploy/caddy-178/docker-compose.yml up -d
+name: caddy178
+services:
+  caddy:
+    image: hgvm-caddy:2.11.2-cf
+    container_name: caddy
+    restart: unless-stopped
+    env_file: /srv/yt/secrets/cloudflare.env
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - /home/vuminh/hgvm-caddy/data:/data
+      - /home/vuminh/hgvm-caddy/config:/config
+      - /home/vuminh/hgvm-caddy/logs:/data/logs
+    networks: [hgvm]
+networks:
+  hgvm:
+    external: true

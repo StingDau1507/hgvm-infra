@@ -1,0 +1,121 @@
+# Toàn cục – thêm H1: cấp/gia hạn chứng chỉ bằng DNS-01 qua Cloudflare (token trong biến môi trường, không ghi ở đây)
+{
+    acme_dns cloudflare {env.CF_API_TOKEN}
+}
+
+home.vuminh.online, hgvm.io.vn, www.hgvm.io.vn {
+    log {
+        output file /data/logs/home.log {
+            roll_size 10mb
+            roll_keep 10
+            roll_keep_for 720h
+        }
+    }
+    reverse_proxy 192.168.88.243:51000 {
+        header_up Host {host}
+        header_up X-Real-IP {remote_host}
+        header_up X-Forwarded-For {remote_host}
+        header_up X-Forwarded-Proto {scheme}
+    }
+}
+
+nas240.vuminh.online {
+    log {
+        output file /data/logs/nas240.log {
+            roll_size 10mb
+            roll_keep 10
+            roll_keep_for 720h
+        }
+    }
+    route {
+        @outside not remote_ip 192.168.88.0/24 100.64.0.0/10
+        respond @outside "Chi truy cap duoc trong mang nha" 403
+        forward_auth 192.168.88.243:51000 {
+            uri /verify
+        }
+        reverse_proxy 192.168.88.240:5000 {
+            header_up Host {host}
+            header_up X-Real-IP {remote_host}
+            header_up X-Forwarded-For {remote_host}
+            header_up X-Forwarded-Proto {scheme}
+            header_up Upgrade {http.request.header.Upgrade}
+            header_up Connection {http.request.header.Connection}
+        }
+    }
+}
+
+nas250.vuminh.online {
+    log {
+        output file /data/logs/nas250.log {
+            roll_size 10mb
+            roll_keep 10
+            roll_keep_for 720h
+        }
+    }
+    route {
+        @outside not remote_ip 192.168.88.0/24 100.64.0.0/10
+        respond @outside "Chi truy cap duoc trong mang nha" 403
+        forward_auth 192.168.88.243:51000 {
+            uri /verify
+        }
+        reverse_proxy 192.168.88.250:5000 {
+            header_up Host {host}
+            header_up X-Real-IP {remote_host}
+            header_up X-Forwarded-For {remote_host}
+            header_up X-Forwarded-Proto {scheme}
+            header_up Upgrade {http.request.header.Upgrade}
+            header_up Connection {http.request.header.Connection}
+        }
+    }
+}
+
+phim.vuminh.online, phim.hgvm.io.vn {
+    log {
+        output file /data/logs/phim.log {
+            roll_size 10mb
+            roll_keep 10
+            roll_keep_for 720h
+        }
+    }
+    route {
+        # Ngoai mang nha: chi mo 4 file cong khai de Chrome cai duoc app (Google xac minh khi cai)
+        @outside {
+            not remote_ip 192.168.88.0/24 192.168.40.0/24 100.64.0.0/10
+            not path /manifest.webmanifest /icon-192.png /icon-512.png /.well-known/assetlinks.json
+        }
+        respond @outside "Chi truy cap duoc trong mang nha" 403
+        reverse_proxy /api/stream/* hgvm-movie:8000 {
+            flush_interval -1
+        }
+        reverse_proxy hgvm-movie:8000
+    }
+}
+
+# NetBird (duong ham rieng cho HGVM) – them 26/11/2026. Thiet bi chi can gRPC, relay, oauth2;
+# bang dieu khien va API chi mo trong nha / Tailscale.
+netbird.hgvm.io.vn {
+    log {
+        output file /data/logs/netbird.log {
+            roll_size 10mb
+            roll_keep 5
+            roll_keep_for 720h
+        }
+    }
+    route {
+        @private {
+            not remote_ip 192.168.88.0/24 192.168.40.0/24 100.64.0.0/10 172.16.0.0/12
+            not path /relay* /oauth2/* /management.ManagementService/* /signalexchange.SignalExchange/* /hgvm/enroll
+        }
+        respond @private "Chi truy cap duoc trong mang nha" 403
+        # Cong gia nhap HGVM: dang nhap tai khoan HGVM -> cap ma duong ham (dich vu TV tren may, mang host)
+        handle /hgvm/enroll {
+            rewrite * /tv/tunnel/enroll
+            reverse_proxy 172.18.0.1:8092
+        }
+        @grpc header Content-Type application/grpc*
+        reverse_proxy @grpc h2c://netbird-server:80
+        @backend path /relay* /ws-proxy/* /api/* /oauth2/*
+        reverse_proxy @backend netbird-server:80
+        reverse_proxy netbird-dashboard:80
+    }
+}

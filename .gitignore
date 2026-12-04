@@ -1,0 +1,5 @@
+src/
+ref/
+*.bak*
+__pycache__/
+deploy/h1-home/*.current

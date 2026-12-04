@@ -1,0 +1,29 @@
+services:
+  # 1. PORTAINER: Trình quản lý Docker
+  portainer:
+    image: portainer/portainer-ce:latest
+    container_name: portainer
+    restart: always
+    ports:
+      - "9443:9443"
+      - "9444:9000"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /opt/docker-stack/apps_data/portainer_data:/data
+
+  # 2. CADDY: Trạm trung chuyển (Reverse Proxy)
+  caddy:
+    image: hgvm-caddy:2.11.2-cf   # H1: caddy 2.11.2 + caddy-dns/cloudflare (cũ: caddy:2, giữ tag caddy:2-pre-h1)
+    env_file:
+      - /opt/docker-stack/apps_data/caddy_stack/cloudflare.env   # CF_API_TOKEN, người dùng tự lưu
+    container_name: caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - /opt/docker-stack/apps_data/caddy_stack/Caddyfile:/etc/caddy/Caddyfile
+      - /opt/docker-stack/apps_data/caddy_stack/caddy_data:/data
+      - /opt/docker-stack/apps_data/caddy_stack/caddy_config:/config
+      - /opt/docker-stack/apps_data/caddy_stack/logs:/data/logs
+

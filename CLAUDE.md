@@ -1,0 +1,119 @@
+# HGVM YouTube – hệ YouTube độc lập trên máy vuminh-youtube (192.168.88.178)
+
+Trả lời người dùng bằng **tiếng Việt**. Mỗi lệnh ghi rõ chạy ở đâu (máy .178 host / trong container / máy vuminh-home .243).
+Kế hoạch chi tiết: `docs/yt-standalone-plan.md` (lập 04/12/2026). Mục tiêu: tách phần YouTube (Video, Âm nhạc, Karaoke,
+Phim bộ YouTube/Facebook) của web phim HGVM thành hệ riêng chạy trên máy này. Người dùng: "Phần youtube này tách biệt
+hoàn toàn. Chỉ sử dụng dữ liệu từ xpen240, local."
+
+## Máy này (kiểm tra 04/12/2026)
+- Hostname vuminh-youtube, Ubuntu 24.04.5 LTS, i5-8500 (6 nhân), 16 GB RAM, UHD 630 (`/dev/dri/renderD128` có sẵn).
+- SSD NVMe 238 GB chứa hệ điều hành (/). HDD Synology HAT3310 14,6 TB ext4, ĐÃ gắn ở `/mnt/data` (fstab theo UUID, nofail),
+  đang trống. Kế hoạch ghi `/srv/yt` – dùng `/mnt/data/yt` (hoặc bind `/srv/yt`) – hỏi người dùng nếu cần đổi.
+- Mạng: enp3s0 = 192.168.88.178/24; enp4s0 chưa cắm.
+- Chưa có Docker, node, ffmpeg, yt-dlp. `sudo` cần mật khẩu: lệnh sudo để người dùng tự gõ (gợi ý `! sudo …`).
+
+## Máy web phim cũ (vuminh-home, 192.168.88.243) – CHỈ THAM CHIẾU
+- Mã nguồn web phim: /opt/docker-stack/HGVM/Movie trên .243. Bản chụp mã (không dữ liệu/khoá) ở `ref/hgvm-movie/`
+  (`ref/hgvm-movie/src` = web/src). Phần YouTube: app/youtube.py, yt_play.py, yt_series.py, yt_trash.py, yt_move.py,
+  phần YouTube trong app/catalog.py, web/src viewer.jsx + trang /youtube, runner tools/import_runner.py
+  (YtFetcher/YtSeries/YtTrash/YtMove/YtBotWall). Đọc CLAUDE.md gốc ở `ref/hgvm-movie/CLAUDE.md` để hiểu bối cảnh.
+- Dữ liệu YouTube hiện nằm trên Xpen240 `Media/{Video,Am-Nhac,Karaoke,Phim-Bo}` (~2,4 TB), DB ở .243 `data/hgvm.db`
+  (10 bảng `yt_*`, ~8.611 title YouTube). Web cũ vẫn đang chạy thật – không làm gián đoạn.
+
+## Quy tắc an toàn
+- KHÔNG ghi/đổi tên/xoá gì trên Xpen240/Xpen250 (khi gắn vào máy này chỉ gắn **ro**, chỉ đọc để rsync). Không đụng router MikroTik.
+- KHÔNG sửa gì trên máy .243 (web phim, Caddy, runner, DB) nếu người dùng chưa đồng ý. Đọc DB cũ thì sao chép ra file tạm rồi đọc.
+- Hỏi trước khi: dùng sudo / cài gói hệ thống, sửa Caddyfile, mở port ra Internet, khởi động lại dịch vụ trên .243.
+- Cookie YouTube Premium (`data/yt-cookies.txt` trên .243): chỉ chép file khi cần, KHÔNG đọc/in nội dung. Không in API key/token.
+- Không tạo phiên/token trong DB thật của web phim. Không tìm kiếm mật khẩu/khoá. Không gửi thông tin cá nhân ra dịch vụ ngoài.
+- Giữ nguyên tắc tải YouTube cũ: thành viên chọn, admin duyệt; bị chặn bot thì nghỉ 30 phút.
+
+## Việc cần người dùng quyết (kế hoạch mục 4)
+1. Đăng nhập: ĐÃ QUYẾT 04/12/2026 – **dùng chung tài khoản HGVM**. Hướng lâu dài: có thể chuyển cả phần phim sang hệ này.
+   Website ưu tiên chạy ở .242 hoặc .243; máy Ubuntu đó tắt thì chạy ở .178 (dự phòng) → .178 phải đăng nhập được
+   cả khi web phim tắt (cần bản sao tài khoản, không chỉ gọi /api/me). .242 và .243 là CÙNG máy vuminh-home.
+   Dự phòng TỰ ĐỘNG. Video mới tải về .178 trước, sau một thời gian chuyển về Xpen240 Media/...; .178 tắt thì tải thẳng
+   Xpen như cũ. Xem `docs/yt-standalone-plan.md` mục 5. ĐÃ DUYỆT 04/12/2026:
+   - VIP 192.168.88.244, keepalived unicast (.242 enp7s0 ↔ .178 enp3s0), VRID 44, vrrp_script kiểm web thật
+     (deploy/keepalived/hgvm-web-check.sh), preempt_delay 120 ở vuminh-home. KHÔNG gắn VIP lên enp5s0f0 (10G, .243).
+   - HTTPS cả 2 máy cho phim.vuminh.online + phim.hgvm.io.vn, ưu tiên DNS-01 Cloudflare – HỎI trước khi cần token.
+   - Router do người dùng sửa: VIP xong thì báo "VIP sẵn sàng". Chế độ dự phòng khoá quản trị/đăng ký/duyệt tải.
+   - Giữ video ở .178 7 ngày rồi chuyển về Xpen240 Kho-Phim/Media, bằng TÀI KHOẢN SMB RIÊNG chỉ ghi được thư mục đó
+     (chưa có tài khoản thì dừng và hỏi). Mọi thứ khác trên Xpen vẫn ro.
+   - Từng bước; hỏi trước MỖI thay đổi trên vuminh-home hoặc Xpen240.
+   - .178 = phần cứng Xpen240 cũ, độc lập với vuminh-home và Xpen240 mới (.240). Router giữ lease .178
+     (MAC 22:15:6C:06:00:F3). Cổng enp3s0 2,5 Gb/s, MTU 1500. SSD còn 210 GB, HDD 15 TB trống.
+2. Tên miền: ĐÃ QUYẾT 04/12/2026 – tên chính LÂU DÀI là **hgvm.io.vn**; vuminh.online là tên phụ, HẾT HẠN 06/2027.
+   Cả hai zone cùng một tài khoản Cloudflare; chứng chỉ cả hai máy bằng DNS-01 (token do người dùng tự lưu, không đọc).
+   ⚠ VIỆC CẦN LÀM TRƯỚC 06/2027 (chưa làm, chỉ ghi lại): chuyển DDNS sang bản ghi trực tiếp của hgvm.io.vn (hiện
+   phim.* là CNAME → fpt.vuminh.online), bỏ các CNAME trỏ về vuminh.online, dọn mọi chỗ còn dùng vuminh.online
+   (Caddyfile, app, cấu hình app điện thoại/TV, NetBird...). Kiểm tra web của keepalived chỉ bắt buộc phim.hgvm.io.vn.
+3. Đường mạng (FPT .211 / Viettel .213 / VNPT .212) – định tuyến trên router do người dùng làm.
+4. Bản 2,4 TB cũ trên Xpen240 sau khi chuyển: giữ hay dọn.
+
+## Truy cập từ ngoài (ghi 04/12/2026)
+- phim.* hiện CHẶN truy cập ngoài mạng nhà: Caddy trả 403 "Chi truy cap duoc trong mang nha" (trừ 4 file cài app:
+  manifest, icon-192/512, assetlinks). Cho phép: 192.168.88.0/24, 192.168.40.0/24, 100.64.0.0/10 (NetBird/Tailscale).
+  Người dùng CHƯA quyết định có mở phim ra Internet hay không → GIỮ NGUYÊN quy tắc này ở CẢ HAI máy, KHÔNG tự đổi.
+
+## DNS nội bộ – nằm ở HAI nơi (ghi 04/12/2026)
+- Router MikroTik: DNS tĩnh. AdGuard 192.168.88.3 (máy khách dùng DNS này): DNS rewrite.
+- phim.hgvm.io.vn, phim.vuminh.online → .244 (VIP) ở CẢ HAI nơi; netbird.hgvm.io.vn → .242. Đổi tên/địa chỉ phải sửa cả hai
+  (người dùng làm). Thử VIP lần 1–2 hỏng vì AdGuard còn trỏ .242.
+- VIP chỉ bảo vệ WEB. App ĐT/TV, NetBird server, hgvm-tv, hgvm-gate vẫn chỉ ở vuminh-home → nó chết thì app mất.
+
+## Trạng thái
+- 04/12/2026: THỬ CHUYỂN VIP ĐẠT (lần 3): tắt keepalived home → .178 nhận .244 trong vài giây, healthz qua VIP trả
+  standby:true; bật lại → ~120 s home giành lại, .178 về BACKUP.
+- 04/12/2026: VIP 192.168.88.244 chạy – vuminh-home MASTER (enp7s0), .178 chờ (FAULT vì chưa có web). Người dùng đã
+  chuyển cổng 80/443, hairpin, DNS tĩnh phim.* sang .244 trên router (việc của người dùng, không đụng router).
+- SSH .178 → vuminh-home: `ssh home` (khoá ~/.ssh/id_ed25519_home, user vuminh, không sudo; user này dùng được docker).
+- H1 ĐÃ ÁP DỤNG 04/12/2026 21:41 (0 người xem): Caddy home = hgvm-caddy:2.11.2-cf + acme_dns cloudflare; 7 site thử đạt.
+  Quay lại: `bash ~/hgvm-ha/h1/rollback-h1.sh` trên home (image cũ tag caddy:2-pre-h1, bản sao *.bak-h1-<thời gian>).
+  BÀI HỌC: khởi động lại Caddy home → chk_web lỗi → home 90 < .178 100 → VIP sang .178 ~2 phút rồi về. Cần chế độ bảo trì.
+- KẾ HOẠCH KIẾN TRÚC MỚI (04/12/2026): docs/ha-plan.md – .178 đầu não 24/7, mini PC + home làm worker, home thế chỗ khi
+  .178 chết (lease+epoch trên NAS, không tự trả quyền, lệnh handback), worker kéo việc qua API. ĐÃ DUYỆT 04/12/2026.
+  Quyết định: hgvm-writer chỉ thêm quyền Media khi tới GĐ E; IP WAN mini PC .221–.223; WoL home (bật thủ công qua router);
+  mất tối đa 5 phút dữ liệu (xem lại sau GĐ C). Bổ sung: chrony, hạn lease theo giờ NAS, kiểm dây SATA, direct play (mục 8).
+- GĐ A+B (commit cd00e7f trong src/): tools/hgvm_role.py (14 test) + app/worker_api.py (9 test); toàn bộ 283 đạt.
+  hgvm-role thử observe trên .178 (deploy/role/hgvm-role-178.json, lease_dir /mnt/xpen240-backup/brain – chưa có lease):
+  đúng "secondary". CHƯA: systemd unit, hook đổi vai, keepalived track_file, chế độ bảo trì, handback đầy đủ,
+  worker client + chuyển YtFetcher sang API, xác minh mtime do NAS đặt (thử lệch giờ).
+- Mã web phim chép từ vuminh-home (/opt/docker-stack/HGVM/Movie, KHÔNG có git ở đó) về `src/` (git, commit đầu = bản chụp
+  04/12/2026; không có data/ và .env*). App có nhiều luồng nền (scheduler quét/sao lưu/charts/cloud, importer, translate,
+  subfind, subtr, thumbs, Telegram polling) → chế độ HGVM_STANDBY (commit a78a767 trong src/, test tests/test_standby.py
+  81 ca đạt; bộ test cũ 179 đạt, 5 lỗi có sẵn từ trước do thiếu rsync/công cụ host trong container).
+  Mỗi lần đưa mã lên vuminh-home phải hỏi người dùng. Sao lưu git src/ sang NAS: CHƯA làm, chờ người dùng chọn chỗ.
+- WEB DỰ PHÒNG CHẠY TRÊN .178 (04/12/2026): deploy/hgvm-178/docker-compose.yml (container hgvm-movie, image hgvm-movie:178,
+  HGVM_STANDBY=1, encoder vaapi, MAX_TRANSCODES 3), dữ liệu ~/hgvm-data (SSD: cache/images 11G, subs, tv-app chép từ home;
+  hgvm.db = symlink → db-slots/hgvm-<ts>.db). Khoá: /srv/yt/secrets/hgvm.env (600; Telegram/NetBird trống).
+  Caddy .178: deploy/caddy-178/ (image hgvm-caddy:2.11.2-cf, mạng docker `hgvm`, DNS-01 ĐÃ CẤP đủ 8 tên miền;
+  phim.* như home; site khác trả 503 "máy chính đang tắt"). chk_web .178 khoẻ → keepalived .178 BACKUP, VIP vẫn ở home.
+- Token Cloudflare: /srv/yt/secrets/cloudflare.env và home .../caddy_stack/cloudflare.env – 600 vuminh (người dùng sửa 04/12).
+- Đồng bộ DB: deploy/standby/db-export.sh (home, forced command) + db-sync.sh (.178, 5 phút, ngừng khi giữ VIP,
+  integrity_check, đổi symlink nguyên tử). Khoá ~/.ssh/id_ed25519_dbsync đã thêm vào home (command=db-export.sh,
+  from=.178, restrict) – đã thử: không chạy lệnh khác, không pty, không forward. Mỗi lần ~6-7 s. Cron do người dùng cài.
+- Sao lưu src: scripts/backup-src.sh (git bundle → /srv/yt/backup/src, giữ 30; NAS_DIR khi có). Người dùng chọn cách B:
+  tài khoản SMB hgvm-writer trên Xpen240, ban đầu CHỈ ghi Kho-Phim/.hgvm-backup (Media cấp sau khi cần), đích
+  .hgvm-backup/hgvm-src/. Gắn bằng file credentials 600, không mật khẩu trong fstab, nodev,nosuid,noexec.
+  ĐÃ GẮN 04/12/2026: /mnt/xpen240-backup (rw, automount, /etc/hgvm-writer-smb-credentials); kiểm: ghi trong OK, ghi ngoài
+  bị từ chối, /mnt/xpen240 vẫn ro. backup-src.sh tự chép thêm lên NAS (đã thử: 127 MB, sha256 khớp, bundle hợp lệ).
+  Cron (người dùng cài): db-sync */5 phút, backup-src 03:45, backup-db 03:30.
+  Kéo 1 lần thử: 2,4 s, load home không đổi. Lưu ý: tiến độ xem ghi trên .178 khi giữ VIP sẽ mất ở lần đồng bộ sau
+  (chưa có bước đẩy về home – làm sau).
+- GĐ0 (phần cứng/OS/SSH) xong 04/12/2026.
+- GĐ1 xong 04/12/2026 (script root: `scripts/gd1-setup-root.sh`, người dùng tự chạy sudo):
+  - /etc/fstab: Xpen240/250 (CIFS, automount) đã đổi rw→**ro**, file/dir_mode 0555 (bản cũ /etc/fstab.bak-gd1).
+  - Docker (docker.io) + compose v2; user vuminh thuộc nhóm docker/render/video. ffmpeg 6.1.1, intel iHD 24.1.
+    VAAPI (h264_vaapi/hevc_vaapi, giải+mã) chạy tốt trên renderD128. QSV KHÔNG chạy (UHD 630 Gen9 cần gói `libmfx1`,
+    chưa cài) – web cũ tự dò encoder nên dùng VAAPI là đủ.
+  - Dữ liệu: /srv/yt → symlink /mnt/data/yt/{media/{Video,Am-Nhac,Karaoke,Phim-Bo},data,backup,tmp}.
+  - yt-dlp 2026.11.23 + yt-dlp-ejs 0.8.0 trong venv ~/.local/share/yt-venv (link ~/.local/bin/yt-dlp) – chỉ để thử;
+    bản chính đi trong Docker image (GĐ2, kèm node làm JS runtime như web cũ).
+  - Sao lưu: `scripts/backup-db.sh` (yt.db → /srv/yt/backup, giữ 30 ngày); cron 03:30 đã cài (crontab vuminh).
+  - SMART HDD /dev/sda (04/12/2026): PASSED, 10.260 giờ, 0 sector hỏng/chờ, 39 °C; UDMA_CRC_Error_Count=15
+    (lỗi cáp/kết nối cũ) – nếu tăng thì kiểm tra cáp SATA.
+- keepalived trên .178 cài 04/12/2026 (deploy/keepalived/install-178.sh), đang FAULT vì chưa có web → không giữ VIP.
+- HƯỚNG ĐI MỚI (04/12/2026): .178 là máy MẶC ĐỊNH; làm YouTube trước rồi chuyển CẢ website phim sang .178;
+  vuminh-home chỉ làm tác vụ cần nó (NVENC, LTTA…) và chỉ khi đang bật; một app hợp nhất (điện thoại/TV/Windows:
+  đăng nhập → chọn Xem phim/YouTube/…). Kế hoạch và giai đoạn mới: docs/yt-standalone-plan.md (GĐ2 = VIP).

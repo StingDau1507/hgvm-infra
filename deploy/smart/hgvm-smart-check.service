@@ -1,0 +1,5 @@
+[Unit]
+Description=HGVM – kiểm tra SMART ổ 15 TB (so UDMA_CRC với mốc, sector xấu)
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/hgvm-smart-check.sh
