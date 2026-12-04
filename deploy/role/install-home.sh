@@ -20,7 +20,7 @@ webcheck)
   /usr/local/sbin/hgvm-web-check.sh 0.0.0.0 || echo "hết bảo trì: IP sai -> lỗi (đúng)" ;;
 observe)
   install -d -m 0755 $L /etc/hgvm-role/hooks
-  install -m 0644 "$S/hgvm_role.py" $L/hgvm_role.py
+  install -m 0644 "$S/hgvm_role.py" "$S/smb_time.py" $L/
   install -m 0755 "$S/role-web.sh" "$S/hgvm-ctl.sh" $L/
   install -m 0755 "$S/hooks/brain" "$S/hooks/secondary" "$S/hooks/fenced" /etc/hgvm-role/hooks/
   echo 'HGVM_COMPOSE=/opt/docker-stack/HGVM/Movie/docker-compose.yml' > /etc/hgvm-role/web.env

@@ -1,3 +1,3 @@
 {"me": "178", "lease_dir": "/mnt/xpen240-backup/brain", "run_dir": "/run/hgvm-role", "hooks_dir": "/etc/hgvm-role/hooks",
- "peer_ips": ["192.168.88.242", "192.168.88.243"], "gateway": "192.168.88.1",
+ "peer_ips": ["192.168.88.242", "192.168.88.243"], "gateway": "192.168.88.1", "nas_ip": "192.168.88.240",
  "auto_takeover": false, "_auto_takeover": "false tới GĐ C (chưa có đồng bộ DB .178 -> home); home chết thì .178 chỉ phục vụ dự phòng như nay"}

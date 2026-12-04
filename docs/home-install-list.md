@@ -67,6 +67,7 @@ Làm thật: bỏ `DRY=1`.
 Điều kiện: P-1, H-2, H-4 xong.
 `python3 /usr/local/lib/hgvm-role/hgvm_role.py --config /etc/hgvm-role.json init --holder home`
 `sudo bash ~/hgvm-ha/role/install-home.sh active`
+- Lease đóng dấu GIỜ NAS (đọc qua SMB, renewed_nas) – không dùng mtime (thử lệch giờ 04/12: mtime theo máy ghi).
 - Home -> brain (prio 50, gia hạn lease 30 s/lần). Hook brain gọi compose với HGVM_STANDBY=0/SCHEDULER=1 = đúng giá
   trị đang chạy -> compose không tạo lại container. .178 thấy lease của home -> secondary (như nay).
 - keepalived home CHƯA đọc prio (cấu hình cũ, ưu tiên 150) -> VIP không đổi.
