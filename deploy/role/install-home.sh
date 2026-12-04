@@ -29,7 +29,7 @@ observe)
   systemd-tmpfiles --create /etc/tmpfiles.d/hgvm-role.conf
   sed 's#run$#run --observe#' "$S/hgvm-role.service" > /etc/systemd/system/hgvm-role.service
   grep -q -- '--observe' /etc/systemd/system/hgvm-role.service || { echo "không đặt được --observe"; exit 1; }
-  systemctl daemon-reload; systemctl enable --now hgvm-role
+  systemctl daemon-reload; systemctl enable hgvm-role; systemctl restart hgvm-role   # restart: nạp mã mới khi cài lại
   sleep 15; journalctl -u hgvm-role -n 8 --no-pager -o cat ;;
 active)
   test -f /mnt/xpen240-backup/brain/lease.json || { echo "CHƯA có lease – khởi tạo trước (H-6)"; exit 1; }

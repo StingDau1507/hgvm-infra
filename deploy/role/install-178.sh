@@ -18,10 +18,16 @@ install -m 0644 $R/deploy/keepalived/keepalived-178-role.conf /etc/keepalived/ke
 keepalived -t -f /etc/keepalived/keepalived.conf && echo "keepalived: cấu hình hợp lệ"
 install -m 0644 $R/deploy/role/hgvm-role.service /etc/systemd/system/hgvm-role.service
 systemctl daemon-reload
-systemctl enable --now hgvm-role
+systemctl enable hgvm-role
+systemctl restart hgvm-role   # cài lại: enable --now KHÔNG nạp mã/cấu hình mới khi dịch vụ đang chạy
+T0=$(date +%s)
 systemctl reload keepalived || systemctl restart keepalived
 sleep 40
 journalctl -u hgvm-role -n 6 --no-pager -o cat
 cat /run/hgvm-role/state.json; echo; echo "prio=$(cat /run/hgvm-role/prio)"
 journalctl -u keepalived -n 4 --no-pager -o cat
 ip -br addr show enp3s0
+# xác minh: dịch vụ vừa khởi động lại sau khi cài, file đã cài trùng mã nguồn
+started=$(date -d "$(systemctl show -p ActiveEnterTimestamp --value hgvm-role)" +%s)
+[ "$started" -ge "$T0" ] && echo "hgvm-role: đã khởi động lại lúc $(date -d @$started +%T) (mã mới)" || echo "CẢNH BÁO: hgvm-role KHÔNG khởi động lại"
+for f in hgvm_role.py smb_time.py; do cmp -s $R/src/tools/$f $L/$f && echo "$f: khớp" || echo "CẢNH BÁO: $f khác mã nguồn"; done
