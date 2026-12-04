@@ -1,0 +1,13 @@
+[Unit]
+Description=HGVM – vai trò đầu não (lease trên NAS, chống hai đầu não)
+Documentation=file:///home/vuminh/hgvm-yt/docs/ha-plan.md
+After=network-online.target docker.service keepalived.service
+Wants=network-online.target
+
+[Service]
+ExecStart=/usr/bin/python3 /usr/local/lib/hgvm-role/hgvm_role.py --config /etc/hgvm-role.json run
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target
