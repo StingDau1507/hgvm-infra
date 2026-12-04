@@ -2,7 +2,8 @@
 # Gắn Xpen240 Kho-Phim/.hgvm-backup (ghi được, tài khoản hgvm-writer) vào /mnt/xpen240-backup trên .178.
 # Chạy: sudo bash ~/hgvm-yt/scripts/mount-hgvm-backup-root.sh
 set -euo pipefail
-[ "$(hostname)" = vuminh-youtube ] || { echo "SAI MÁY"; exit 1; }
+case "$(hostname)" in vuminh-youtube|vuminh-home) ;; *) echo "SAI MÁY"; exit 1 ;; esac
+[ "$(id -u vuminh)" = 1000 ] || { echo "uid vuminh khác 1000 – sửa uid=/gid= trước"; exit 1; }
 CRED=/etc/hgvm-writer-smb-credentials; MP=/mnt/xpen240-backup
 [ "$(stat -c '%a %U' $CRED)" = "600 root" ] || { echo "$CRED phải là 600 root"; exit 1; }
 LINE="//192.168.88.240/Kho-Phim/.hgvm-backup  $MP  cifs  credentials=$CRED,iocharset=utf8,vers=3.0,uid=1000,gid=1000,file_mode=0640,dir_mode=0750,sec=ntlmssp,rw,nodev,nosuid,noexec,_netdev,nofail,soft,x-systemd.automount  0  0"

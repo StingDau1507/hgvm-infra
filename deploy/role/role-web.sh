@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
-# Đặt web HGVM trên .178 theo vai trò: brain = ghi được (HGVM_STANDBY=0, scheduler bật); còn lại = dự phòng.
+# Đặt web HGVM theo vai trò: brain = ghi được (HGVM_STANDBY=0, scheduler bật); còn lại = dự phòng.
 # Dùng bởi hook hgvm-role (root) hoặc tay: role-web.sh brain|secondary
+# Đường dẫn compose: HGVM_COMPOSE trong /etc/hgvm-role/web.env (home: /opt/docker-stack/HGVM/Movie/docker-compose.yml).
 set -euo pipefail
-C=/home/vuminh/hgvm-yt/deploy/hgvm-178/docker-compose.yml
+[ -r /etc/hgvm-role/web.env ] && . /etc/hgvm-role/web.env
+C=${HGVM_COMPOSE:-/home/vuminh/hgvm-yt/deploy/hgvm-178/docker-compose.yml}
 case "${1:?brain|secondary}" in
   brain)     export HGVM_STANDBY=0 HGVM_SCHEDULER=1 ;;
   secondary|fenced) export HGVM_STANDBY=1 HGVM_SCHEDULER=0 ;;

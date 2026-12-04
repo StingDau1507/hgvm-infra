@@ -75,7 +75,7 @@ hoàn toàn. Chỉ sử dụng dữ liệu từ xpen240, local."
   .178 chết (lease+epoch trên NAS, không tự trả quyền, lệnh handback), worker kéo việc qua API. ĐÃ DUYỆT 04/12/2026.
   Quyết định: hgvm-writer chỉ thêm quyền Media khi tới GĐ E; IP WAN mini PC .221–.223; WoL home (bật thủ công qua router);
   mất tối đa 5 phút dữ liệu (xem lại sau GĐ C). Bổ sung: chrony, hạn lease theo giờ NAS, kiểm dây SATA, direct play (mục 8).
-- GĐ A+B (04/12/2026). Hai kho git: ~/hgvm-yt/src (mã web; commit mới nhất 6a02885) và ~/hgvm-yt (hạ tầng: deploy/,
+- GĐ A+B (04/12/2026). Hai kho git: ~/hgvm-yt/src (mã web; commit mới nhất 52ca4a0) và ~/hgvm-yt (hạ tầng: deploy/,
   scripts/, docs/, tests/test_handback.sh; không gồm src/ ref/). backup-src.sh gói cả hai (HDD + NAS .hgvm-backup/hgvm-src).
   GĐ A: tools/hgvm_role.py (16 test: quyết định, vòng chạy, bảo trì) ; deploy/role/: hooks brain|secondary|fenced -> role-web.sh
   (compose HGVM_STANDBY theo vai), hgvm-ctl.sh (forced command: status|maint-on|maint-off|freeze|unfreeze),
@@ -86,9 +86,15 @@ hoàn toàn. Chỉ sử dụng dữ liệu từ xpen240, local."
   GĐ B: app/worker_api.py (+release/cancel), tools/hgvm_worker.py (client), YouTube HGVM_YT_TRANSPORT=api (mặc định file):
   export_queue -> jobs yt.fetch, tick đọc từ jobs; runner --yt-api + HGVM_WORKER_TOKEN -> YtFetcher.tick_api. 9 test.
   Toàn bộ src: 294 đạt, 5 lỗi có sẵn từ trước. Web .178 đã build lại (standby, worker API 503 đúng).
-  CHƯA: chạy install-178.sh (sudo), xác minh mtime do NAS đặt (thử lệch giờ), cài lên home (hỏi), chuyển Fetcher/Cleaner/
-  YtTrash/YtSeries/YtMove/SubWriter sang API, chrony.
-- SMART hằng tuần: deploy/smart/ (timer Chủ nhật 08:00, mốc CRC 15, Telegram qua /etc/hgvm-alert.env nếu có) – CHƯA CÀI.
+  ĐÃ CÀI trên .178 04/12/2026 (install-178.sh + SMART): secondary, prio 0, VIP vẫn ở home. /etc/hgvm-alert.env CHƯA
+  tạo (người dùng quyết sau).
+  Kênh file (app/worker_channels.py, HGVM_WORKER_CHANNELS, mặc định tắt): Fetcher/Cleaner/YtTrash/YtMove/YtSeries/SubWriter/
+  Runner chạy trên worker bằng runner --channels/--brain-url/--caps; lệnh một lần request.json/stop = nhận -> ack -> xoá.
+  hgvm_role: auto_takeover (178 = false tới GĐ C: chưa có đồng bộ DB .178 -> home) – cần chạy lại install-178.sh.
+  tools/smb_time.py đọc giờ NAS qua SMB2; thử lệch giờ: deploy/role/skew-test-root.sh (sudo, CHƯA chạy).
+  Toàn bộ src: 306 đạt, 5 lỗi có sẵn. DANH SÁCH CÀI LÊN HOME: docs/home-install-list.md (P-1, H-0…H-8) – CHỜ DUYỆT
+  TỪNG MỤC; gói: deploy/home/make-{code,role}-bundle.sh. Mã home khớp bản chụp 84/84 (kiểm 04/12).
+- SMART hằng tuần: deploy/smart/ (timer Chủ nhật 08:00, mốc CRC 15) – ĐÃ CÀI 04/12/2026.
 - Mã web phim chép từ vuminh-home (/opt/docker-stack/HGVM/Movie, KHÔNG có git ở đó) về `src/` (git, commit đầu = bản chụp
   04/12/2026; không có data/ và .env*). App có nhiều luồng nền (scheduler quét/sao lưu/charts/cloud, importer, translate,
   subfind, subtr, thumbs, Telegram polling) → chế độ HGVM_STANDBY (commit a78a767 trong src/, test tests/test_standby.py
