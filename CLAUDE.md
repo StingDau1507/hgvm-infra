@@ -101,7 +101,9 @@ hoàn toàn. Chỉ sử dụng dữ liệu từ xpen240, local."
   H-0 (gói ở home ~/hgvm-ha/{code,role}-*.tgz, ~/hgvm-ha/role/), H-1 (web-check có bảo trì + /run/hgvm-role trên home,
   .244 vẫn ở home). H-2 (.hgvm-backup gắn trên home) + H-3 (mã a71652f lên web home, healthy) ĐÃ LÀM 04/12/2026 23:06.
   Quay lại H-3: `bash ~/hgvm-ha/role/rollback-code-home.sh 20261204-230652 a71652f` (image cũ hgvm-movie:pre-a71652f).
-  Runner host home CHƯA restart (vẫn mã cũ trong bộ nhớ). Tiếp: H-4 (observe). chrony: chưa cần.
+  Runner host home CHƯA restart (vẫn mã cũ trong bộ nhớ). H-4 ĐÃ LÀM 04/12/2026: hgvm-role --observe trên home
+  (secondary, lease=None, không cảnh báo). Người dùng theo dõi 1 ngày rồi mới duyệt H-5/H-6. Khoá H-5 đã tạo trên .178
+  (~/.ssh/id_ed25519_hgvmctl, CHƯA thêm vào home). chrony: chưa cần.
 - SMART hằng tuần: deploy/smart/ (timer Chủ nhật 08:00, mốc CRC 15) – ĐÃ CÀI 04/12/2026.
 - Mã web phim chép từ vuminh-home (/opt/docker-stack/HGVM/Movie, KHÔNG có git ở đó) về `src/` (git, commit đầu = bản chụp
   04/12/2026; không có data/ và .env*). App có nhiều luồng nền (scheduler quét/sao lưu/charts/cloud, importer, translate,
