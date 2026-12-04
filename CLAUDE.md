@@ -103,7 +103,11 @@ hoàn toàn. Chỉ sử dụng dữ liệu từ xpen240, local."
   Quay lại H-3: `bash ~/hgvm-ha/role/rollback-code-home.sh 20261204-230652 a71652f` (image cũ hgvm-movie:pre-a71652f).
   Runner host home CHƯA restart (vẫn mã cũ trong bộ nhớ). H-4 ĐÃ LÀM 04/12/2026: hgvm-role --observe trên home
   (secondary, lease=None, không cảnh báo). Người dùng theo dõi 1 ngày rồi mới duyệt H-5/H-6. Khoá H-5 đã tạo trên .178
-  (~/.ssh/id_ed25519_hgvmctl, CHƯA thêm vào home). chrony: chưa cần.
+  (~/.ssh/id_ed25519_hgvmctl). H-5 ĐÃ LÀM 05/12/2026: người dùng thêm vào authorized_keys home (command=hgvm-ctl.sh,
+  from=.178, restrict; SHA256:sBC2tLY...). Đã thử từ .178 (ssh -i ~/.ssh/id_ed25519_hgvmctl vuminh@192.168.88.242 <lệnh>):
+  status chạy; lệnh lạ/rm -rf//trống/chèn ';' '&&' -> exit 2; pty bị từ chối; -L "administratively prohibited"
+  (đối chứng khoá thường đi qua được); -R, SOCKS, scp đều hỏng. CHƯA thử maint-on/freeze (tác động thật).
+  H-6 chờ hết 1 ngày quan sát H-4. chrony: chưa cần.
 - SMART hằng tuần: deploy/smart/ (timer Chủ nhật 08:00, mốc CRC 15) – ĐÃ CÀI 04/12/2026.
 - Mã web phim chép từ vuminh-home (/opt/docker-stack/HGVM/Movie, KHÔNG có git ở đó) về `src/` (git, commit đầu = bản chụp
   04/12/2026; không có data/ và .env*). App có nhiều luồng nền (scheduler quét/sao lưu/charts/cloud, importer, translate,

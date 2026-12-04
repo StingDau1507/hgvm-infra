@@ -1,7 +1,7 @@
 # Danh sách cài lên vuminh-home (GĐ A+B) – DUYỆT TỪNG VIỆC
 
 Lập 04/12/2026. Mỗi mục: duyệt riêng, làm riêng, kiểm xong mới sang mục sau. Thứ tự có lý do (ghi ở từng mục).
-ĐÃ LÀM 04/12/2026: P-1, H-0, H-1, H-2, H-3, H-4 (quan sát 1 ngày) (đạt; quay lại H-3: rollback-code-home.sh 20261204-230652 a71652f). Còn lại chưa làm. Đã kiểm (chỉ đọc) 04/12/2026: mã trên home khớp 84/84 file với bản chụp 750575e (không ai sửa);
+ĐÃ LÀM 04/12/2026: P-1, H-0, H-1, H-2, H-3, H-4 (quan sát 1 ngày), H-5 (05/12, đã thử từ chối shell/chuyển tiếp) (đạt; quay lại H-3: rollback-code-home.sh 20261204-230652 a71652f). Còn lại chưa làm. Đã kiểm (chỉ đọc) 04/12/2026: mã trên home khớp 84/84 file với bản chụp 750575e (không ai sửa);
 keepalived home gọi `/usr/local/sbin/hgvm-web-check.sh 192.168.88.242` (script_user keepalived_script); home và .178
 đồng bộ giờ bằng systemd-timesyncd (NTPSynchronized=yes); uid vuminh trên home = 1000.
 
