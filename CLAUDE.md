@@ -145,6 +145,13 @@ hoàn toàn. Chỉ sử dụng dữ liệu từ xpen240, local."
   từng bước `bash ~/hgvm-ha/c3/c3-home.sh keys|test-keys|export|sync|cron`, `sudo ... handback` (người dùng chạy, MỘT dòng/bước,
   chờ báo kết quả). Điều kiện: sao lưu db-export cũ có giờ + lệnh quay lại; sau khi thay chờ ≥1 chu kỳ 5 phút kiểm
   db-sync.log .178 rồi mới sang bước kế. hgvm-handback.sh nay chạy cả 2 chiều theo hostname + bước kéo data (17 test).
+  C-3b XONG 05/12/2026 10:30: home có 3 khoá (dbsync178/datasync178/hgvmctl178 -> .178 authorized_keys, from .242/.243,
+  restrict; sao lưu .178 authorized_keys.bak-20261205-094708), db-export.sh mới (sao lưu ~/hgvm-ha/db-export.sh.bak-20261205-100107),
+  data-export.sh, db-sync/data-sync.sh, cron home */5 (sao lưu crontab.bak-20261205-102658) – tự bỏ qua khi home là đầu não
+  (đã thấy 10:30). .178: khoá ~/.ssh/id_ed25519_datasync -> home authorized_keys (sao lưu .bak-20261205-101005); cron .178
+  `2-59/5 ionice -c3 nice -n 10 data-sync.sh` (bỏ *.log, bwlimit 10 MB/s, không --delete; sao lưu ~/hgvm-ha/crontab.bak-20261205-102145).
+  C-3c XONG: hgvm-handback.sh 0612fb22 cài trên home (10:38, mới) và .178 (10:43, bản cũ .bak-20261205-104313). KHÔNG chạy thử
+  handback (trên .178 nó sẽ chuyển quyền thật). Còn lại trước C-6: bảng trong docs/gd-c-plan.md (C-4, C-5, kiểm worker API).
 - claude-tmux.service (05/12/2026, người dùng cài): /etc/systemd/system/claude-tmux.service ĐÃ enabled, CHƯA start – chạy
   từ lần khởi động sau: tmux phiên "claude" ở ~/hgvm-yt, `claude --continue || claude`, không bỏ qua xác nhận quyền.
   Dùng: `tmux attach -t claude`. Quay lại: sudo systemctl disable --now claude-tmux && sudo rm

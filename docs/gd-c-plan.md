@@ -1,6 +1,6 @@
 # GĐ C – chuyển đầu não sang .178 (có đường quay lại) – ĐÃ DUYỆT 05/12/2026, làm TỪNG BƯỚC
 
-ĐÃ LÀM: C-0 (src 25a6928), C-1, C-2 bước 1/2/4/5, C-3a (05/12). Tiếp: C-3b, C-3c chờ duyệt TỪNG bước.
+ĐÃ LÀM: C-0 (src 25a6928), C-1, C-2 bước 1/2/4/5, C-3a, C-3b, C-3c (05/12). Tiếp: C-4, C-5 chờ duyệt; C-6 tối cuối tuần.
 ~~PHẢI XONG TRƯỚC C-6~~ XONG (người dùng xác nhận 05/12). ĐÃ KIỂM 05/12/2026 (chỉ đọc) – "gate" cổng 51000: thực ra là hgvm_server (/opt/docker-stack/HGVM/backend.py, FastAPI, demo
 cũ), KHÔNG phải container hgvm-gate (đó là bộ chuyển tiếp NetBird, mạng host). backend.py KHÔNG quyết định gì theo IP: chỉ
 cookie phiên (SessionMiddleware) + X-Forwarded-Host trong /verify (Caddy forward_auth tự gửi). IP khách chỉ dùng để GHI
@@ -127,3 +127,19 @@ C-1 (home, sudo): sudo bash ~/hgvm-ha/c3/c3-home.sh handback.   C-2 (.178, sudo)
   vi-detect 530, import 55 *.json…), 0 *.log, không xoá (không --delete).
 - B-5 xong 10:23:42: home ~/hgvm-ha/{db-sync,data-sync}.sh (data-sync bản b9ef6eb), chạy thử bỏ qua đúng (giữ VIP/đầu não).
 - B-6 xong 10:26:58: crontab home 1 dòng (sao lưu ~/hgvm-ha/crontab.bak-20261205-102658). Lượt 10:30:01: db-sync "vuminh-home đang giữ VIP – NGỪNG", data-sync "không kéo data"; hgvm.db home vẫn file thật; web healthy; .244 ở home. C-3b XONG.
+- C-3c xong: home 10:38 /usr/local/lib/hgvm-role/hgvm-handback.sh (0612fb22…, mới – quay lại: sudo rm -f …);
+  .178 10:43:13 thay bản cũ (sao lưu hgvm-handback.sh.bak-20261205-104313 = 6958002a…; quay lại: sudo cp -p …bak-20261205-104313
+  …/hgvm-handback.sh). Không chạy handback. C-3 XONG.
+
+## Còn lại trước C-6 (lập 05/12/2026 10:45)
+| Bước | Ai/đâu | sudo | Cần ở nhà? | Ghi chú |
+|---|---|---|---|---|
+| C-4 home auto_takeover=false | người dùng, home | CÓ (sửa /etc/hgvm-role.json + restart hgvm-role) | không (không ảnh hưởng người xem: hook brain không tạo lại container – đã thấy ở H-6) | Claude chuẩn bị lệnh con c3-home.sh (sao lưu json có giờ, kiểm JSON, restart, xác minh) |
+| C-5a token worker "home" | người dùng chạy 1 dòng trên home: tạo trong DB đầu não hiện tại (home) qua `docker exec hgvm-movie python3 -m app.worker_api create home '{caps}'` -> ghi THẲNG file ~/hgvm-ha/worker.env (umask 077, 600), không in | không | không | DB thật (D3) – duyệt khi tới. Thu hồi: UPDATE workers SET enabled=0 (bản a71652f trên home chưa có lệnh revoke – Claude thêm `revoke` vào worker_api, có test). Token đi theo DB sang .178 ở C-6 |
+| C-5b chuẩn bị runner worker | Claude (kho) + người dùng chép | – | không | drop-in systemd cho hgvm-import-runner: --channels --yt-api --brain-url https://phim.hgvm.io.vn --caps …, EnvironmentFile=worker.env. CHƯA cài – cài/restart trong C-6 |
+| Kiểm trước C-6 (Claude, chỉ đọc/thử) | .178 | – | – | xác thực worker API qua Caddy .178 (HGVM_TRUSTED_PROXIES có "caddy"; Caddy .178 = 172.18.0.3 mạng hgvm) – chỉ thử được khi web không standby -> thử bằng container tạm, không đụng web thật |
+| Kịch bản C-6 viết sẵn | Claude | – | – | thứ tự: bảo trì -> dừng runner cũ home -> `sudo hgvm-handback.sh` trên .178 (đóng băng home, kéo DB + data cuối, đổi lease) -> .178 brain -> VIP sang .178 sau ~120 s -> bật runner worker home -> kiểm; kèm điểm quay lại từng bước |
+| **C-6 HANDBACK** | người dùng (.178 sudo + home sudo) | CÓ | **CÓ – tối cuối tuần, giờ vắng** | chặn ghi ~3–5 phút, luồng phát ngắt 2 lần |
+| C-7 (sau ≥1 ngày) | người dùng | CÓ | không | home auto_takeover=true khi đồng bộ ngược đạt; sao lưu hgvm.db .178 lên NAS |
+| C-8 luồng phát | Claude + người dùng | – | giờ vắng (web .178 khởi động lại ~20 s) | |
+| C-9 ngày thử tắt home | người dùng | – | **CÓ** (tắt/bật máy) | sau 1 tuần |
