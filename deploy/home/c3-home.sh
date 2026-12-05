@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # GĐ C (C-3b, C-3c) – CHẠY TRÊN vuminh-home, từ thư mục gói ~/hgvm-ha/c3/. Mỗi lệnh con = MỘT bước; chạy xong báo Claude.
 #   keys      : tạo 3 khoá (kéo DB, kéo data, điều khiển handback ngược) – in khoá CÔNG KHAI để thêm vào .178
-#   test-keys : thử 3 khoá tới .178 (lần đầu: chấp nhận khoá máy .178 – so dấu vân tay Claude đưa)
+#   test-keys <SHA256:...> : CHỈ thêm khoá máy .178 vào known_hosts khi dấu vân tay TRÙNG đối số (khác -> dừng), rồi thử 3 khoá
 #   export    : sao lưu db-export.sh cũ (tên có giờ) rồi thay bản mới (chỉ xuất khi là đầu não) + thêm data-export.sh
 #   sync      : chép db-sync.sh + data-sync.sh vào ~/hgvm-ha, chạy thử tay (home là đầu não -> phải BỎ QUA)
 #   cron      : sao lưu crontab rồi thêm 1 dòng */5 (tự bỏ qua khi home là đầu não / giữ VIP)
@@ -20,14 +20,28 @@ keys)
   echo "Quay lại: rm -f ~/.ssh/id_ed25519_{dbsync178,datasync178,hgvmctl178}{,.pub}" ;;
 test-keys)
   [ "$(id -u)" != 0 ] || { echo "KHÔNG dùng sudo cho bước này"; exit 1; }
+  EXP=${2:-}; [[ "$EXP" == SHA256:* ]] || { echo "cần đối số dấu vân tay: c3-home.sh test-keys SHA256:..."; exit 1; }
+  P=192.168.88.178; tmp=$(mktemp); trap 'rm -f "$tmp"' EXIT
+  if ssh-keygen -F "$P" >/dev/null 2>&1; then           # đã có trong known_hosts: so khoá đang lưu
+    ssh-keygen -F "$P" | grep -v '^#' | grep ed25519 > "$tmp" || true
+    fp=$(ssh-keygen -lf "$tmp" 2>/dev/null | awk '{print $2}' | head -1)
+    [ "$fp" = "$EXP" ] || { echo "known_hosts đã có .178 nhưng KHÁC ($fp) – DỪNG"; exit 1; }
+    echo "known_hosts đã có .178, khớp $fp"
+  else
+    ssh-keyscan -t ed25519 -T 10 "$P" 2>/dev/null > "$tmp"
+    fp=$(ssh-keygen -lf "$tmp" 2>/dev/null | awk '{print $2}' | head -1)
+    [ -n "$fp" ] && [ "$fp" = "$EXP" ] || { echo "DẤU VÂN TAY .178 = '${fp:-không đọc được}' KHÁC $EXP – DỪNG, không thêm"; exit 1; }
+    cat "$tmp" >> "$HOME/.ssh/known_hosts"; echo "khớp $fp – đã thêm .178 vào known_hosts"
+  fi
   for k in $KEYS; do
     case $k in dbsync178) c="";; datasync178) c="rsync --server --sender -e.LsfxC . subs";; hgvmctl178) c="status";; esac
     printf '%s -> ' "$k"
-    ssh -T -i "$HOME/.ssh/id_ed25519_$k" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=accept-new \
+    ssh -T -i "$HOME/.ssh/id_ed25519_$k" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes \
         -o ConnectTimeout=10 vuminh@192.168.88.178 $c 2>&1 >/dev/null | head -1; [ "$k" = hgvmctl178 ] && \
       ssh -T -i "$HOME/.ssh/id_ed25519_$k" -o IdentitiesOnly=yes -o BatchMode=yes vuminh@192.168.88.178 status
   done
-  echo "(đúng: dbsync/datasync bị .178 TỪ CHỐI vì .178 chưa là đầu não; hgvmctl in {\"host\": \"vuminh-youtube\", ...})" ;;
+  echo "(đúng: dbsync/datasync bị .178 TỪ CHỐI vì .178 chưa là đầu não; hgvmctl in {\"host\": \"vuminh-youtube\", ...})"
+  echo "Quay lại phần known_hosts: ssh-keygen -R $P" ;;
 export)
   [ "$(id -u)" != 0 ] || { echo "KHÔNG dùng sudo cho bước này"; exit 1; }
   cp -p "$HA/db-export.sh" "$HA/db-export.sh.bak-$TS"
