@@ -16,7 +16,11 @@ X
 cat > "$T/bin/docker" <<'X'
 #!/bin/sh
 case "$1" in
-  inspect) if [ "${RECREATE:-0}" = 1 ] && grep -q restart "$T_LOG" 2>/dev/null; then echo "id2 2026-12-05T11:00:00Z"; else echo "id1 2026-12-05T08:00:00Z"; fi ;;
+  inspect) case "$*" in
+      *hgvm-tv*State.Running*) [ -n "${TVENV:-}" ] && echo true || exit 1; exit 0;;
+      *hgvm-tv*) [ -n "${TVENV:-}" ] && printf "HGVM_SECRET_KEY=bimat123\nTZ=x\n%s\n" "$TVENV"; exit 0;;
+      *hgvm-gate*) [ -n "${GWENV:-}" ] && echo "$GWENV"; exit 0;; esac
+    if [ "${RECREATE:-0}" = 1 ] && grep -q restart "$T_LOG" 2>/dev/null; then echo "id2 2026-12-05T11:00:00Z"; else echo "id1 2026-12-05T08:00:00Z"; fi ;;
   exec) shift 2; case "$*" in
       *"-m app.worker_api create home"*) echo "$*" >> "$T_LOG"; [ "${TOKFAIL:-0}" = 1 ] && exit 1; echo "hw_ABCDEFGHIJKLMNOPQRSTUVWXYZabcdef0123456789" ;;
       *"COUNT(*)"*) echo "${HAVE:-0}" ;;
@@ -27,6 +31,9 @@ esac
 X
 cat > "$T/bin/curl" <<'X'
 #!/bin/sh
+case "$*" in
+  *api/worker/hello*) case "$*" in *:192.168.88.244*) printf "${C244:-401}";; *:192.168.88.178*) printf "${C178:-503}";; esac; exit 0;;
+esac
 if [ -n "${HZ:-}" ]; then echo "$HZ"; else echo '{"ok":true,"sessions":0,"scan":true}'; fi
 X
 cat > "$T/bin/ip" <<'X'
@@ -123,4 +130,10 @@ pre; rc=$(ROOT=0 HZ='{"ok":true,"standby":true,"sessions":0}' run precheck); chk
 echo "V. precheck – không cho sudo"
 pre; rc=$(ROOT=1 run precheck); [ "$(id -u)" = 0 ] && chk "(bỏ qua khi root)" true || chk "user thường chạy được" '[ "$rc" = 0 ]'
 [ -n "${DBG:-}" ] && cat "$T/out"
+echo "W. precheck NX1 – .178 trả 403 (luật IP) -> SAI"
+pre; rc=$(ROOT=0 HZ="$HZ0" C178=403 run precheck); chk "exit 1 + nêu 403" '[ "$rc" = 1 ] && grep -q "192.168.88.178: 403" "$T/out"'
+echo "X. precheck NX2 – hgvm-tv còn ghi DB home, gate vào 127.0.0.1 -> 2 SAI"
+pre; rc=$(ROOT=0 HZ="$HZ0" TVENV="HGVM_TV_MAIN=http://127.0.0.1:8090" GWENV="HGVM_FORWARDS=8092=http://127.0.0.1:8092,80=http://127.0.0.1:8090" run precheck)
+[ -n "${DBG:-}" ] && cat "$T/out"; chk "exit 1, 2 SAI NX2" '[ "$rc" = 1 ] && [ "$(grep -c "SAI  NX2" "$T/out")" = 2 ]'
+chk "KHÔNG in khoá bí mật trong Env" '! grep -q bimat123 "$T/out"'
 echo "KẾT QUẢ: $pass đạt, $fail hỏng"; [ $fail = 0 ]

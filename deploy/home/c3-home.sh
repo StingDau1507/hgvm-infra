@@ -175,6 +175,24 @@ PY
         -o ConnectTimeout=10 "vuminh@$P" status 2>/dev/null || true)
   r178=$(python3 -c "import json,sys;d=json.loads(sys.argv[1]);print(d.get('host'),d.get('role'))" "$out" 2>/dev/null || echo "? ?")
   [ "$r178" = "$PEER_HOST secondary" ] && ok ".178 secondary (khoá hgvmctl178)" || no ".178: $r178"
+  # NX1: đường runner -> đầu não. Trước C-6: qua VIP (home) = 401 không token; thẳng .178 = 503 (dự phòng), KHÔNG 403.
+  grep -q '^Environment=HGVM_BRAIN_CONNECT=192.168.88.244$' "$D/runner-worker.conf" 2>/dev/null && ok "drop-in nối thẳng VIP (HGVM_BRAIN_CONNECT)" || no "drop-in thiếu HGVM_BRAIN_CONNECT=192.168.88.244"
+  for pair in "192.168.88.244 401" "192.168.88.178 503"; do set -- $pair
+    c=$("$CURL" -sk -m 8 -o /dev/null -w '%{http_code}' --resolve "phim.hgvm.io.vn:443:$1" -X POST -H 'Content-Type: application/json' -d '{}' https://phim.hgvm.io.vn/api/worker/hello || true)
+    [ "$c" = "$2" ] && ok "worker API từ home -> $1: $c" || no "worker API từ home -> $1: $c (mong $2; 403 = luật IP chặn)"
+  done
+  # NX2: app ĐT/TV. hgvm-tv ghi THẲNG DB home + gọi web home; hgvm-gate chuyển NetBird vào 127.0.0.1 -> sau C-6 hỏng.
+  # chỉ lấy ĐÚNG biến HGVM_TV_MAIN (Env có khoá bí mật – không in dòng nào khác)
+  tvm="$("$DOCKER" inspect hgvm-tv --format '{{.State.Running}}' 2>/dev/null || echo absent) $("$DOCKER" inspect hgvm-tv --format '{{range .Config.Env}}{{println .}}{{end}}' 2>/dev/null | grep -m1 '^HGVM_TV_MAIN=' || true)"
+  case "$tvm" in
+    true*HGVM_TV_MAIN=http://127.0.0.1:*) no "NX2: hgvm-tv chạy trên home, ghi DB home, gọi web home (127.0.0.1) – phải chuyển trước C-6 (D-1…D-3)" ;;
+    *) ok "NX2: hgvm-tv không còn dựa vào web/DB home ($tvm)" ;;
+  esac
+  gw=$("$DOCKER" inspect hgvm-gate --format '{{range .Config.Env}}{{println .}}{{end}}' 2>/dev/null | grep -m1 '^HGVM_FORWARDS=' || true)
+  case "$gw" in
+    *127.0.0.1*) no "NX2: hgvm-gate chuyển vào 127.0.0.1 của home ($gw) – sửa trước C-6" ;;
+    *) ok "NX2: hgvm-gate ${gw:-không chạy}" ;;
+  esac
   if [ $bad = 0 ] && [ $warn = 0 ]; then echo "KẾT QUẢ precheck: SẴN SÀNG"
   elif [ $bad = 0 ]; then echo "KẾT QUẢ precheck: CHỜ ($warn mục) – chạy lại sau ít phút"; exit 3
   else echo "KẾT QUẢ precheck: CHƯA SẴN SÀNG ($bad SAI, $warn CHỜ) – KHÔNG làm C-6"; exit 1; fi ;;

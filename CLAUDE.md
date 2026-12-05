@@ -32,6 +32,8 @@ hoàn toàn. Chỉ sử dụng dữ liệu từ xpen240, local."
 - vuminh-home /opt/docker-stack/HGVM/backend.py (hgvm_server, cổng 51000 – đăng nhập/forward_auth cho nas240/250, home.*):
   khoá ký phiên (SessionMiddleware secret_key) và mã băm mật khẩu USERS nằm cứng trong mã -> chuyển ra file/biến môi
   trường ngoài mã và ĐỔI khoá + mật khẩu. Không in các giá trị này.
+- 05/12/2026: khi kiểm NX2 (docker inspect hgvm-tv trên home) Claude đã lỡ in ra phiên làm việc HGVM_NB_PAT (token NetBird
+  của hgvm-tv) và HGVM_SECRET_KEY của hgvm-tv -> ĐỔI cả hai trong đợt dọn bảo mật. Từ nay chỉ đọc đúng biến cần (grep -m1 '^TÊN=').
 
 ## Việc cần người dùng quyết (kế hoạch mục 4)
 1. Đăng nhập: ĐÃ QUYẾT 04/12/2026 – **dùng chung tài khoản HGVM**. Hướng lâu dài: có thể chuyển cả phần phim sang hệ này.

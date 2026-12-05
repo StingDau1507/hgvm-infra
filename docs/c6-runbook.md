@@ -55,3 +55,21 @@ home là secondary nên lệnh này cần sửa điều kiện "brain/prio 50" t
 khi chạy handback ngược hoặc home tự nhận quyền). C-7 bật `true` cho .178 cùng lúc với home (sửa /etc/hgvm-role.json .178
 + restart hgvm-role .178, sudo) để hai chiều đối xứng. Sao lưu
 hgvm.db .178 lên NAS. Thu hồi token worker khi cần (trên .178): `docker exec hgvm-movie python3 -m app.worker_api revoke home`.
+
+## Nhận xét NX1–NX3 (05/12/2026) – kết quả kiểm chỉ đọc
+**NX1 – đường runner home -> đầu não.** Home: enp7s0 .242 (+VIP .244), enp5s0f0 .243 (+.211/.212/.213 WAN), enp5s0f1 .151;
+DNS 8.8.8.8/1.1.1.1 -> `phim.hgvm.io.vn` = 1.53.142.47 (IP WAN FPT). Gọi thử `/api/worker/hello` (không token) từ home:
+qua tên miền (DNS công cộng) -> **treo 15 s (hairpin hỏng)**; `--resolve …:192.168.88.244` -> 401 (VIP ở home, đúng);
+`--resolve …:192.168.88.178` -> **503 dự phòng** (đúng, không 403; route home -> .178 đi enp5s0f0 nguồn .243).
+Caddy .178 KHÔNG có luật riêng cho worker API: luật phim.* là 403 ngoài 192.168.88.0/24, 192.168.40.0/24, 100.64.0.0/10;
+app kiểm HGVM_ADMIN_CIDRS (192.168.88.0/24, 100.64.0.0/10) – .242/.243/.151 đều qua. Sửa: client worker có
+`HGVM_BRAIN_CONNECT` (nối TCP thẳng IP, SNI/Host/chứng chỉ theo tên; src eb9e390, test); drop-in đặt
+`HGVM_BRAIN_CONNECT=192.168.88.244` (VIP đi theo đầu não). Không đổi DNS/hosts của home.
+**NX2 – app ĐT/TV (CHẶN C-6).** `hgvm-tv` (host network :8092, HGVM_TV_MAIN=http://127.0.0.1:8090 = web home, gắn
+data/ của home) GHI THẲNG DB home: phiên đăng nhập TV, tiến độ xem (`/tv/s/<id>/progress`, 284 lần/24 h), tunnel_requests/
+devices; gọi NetBird API 127.0.0.1:8081. Khách 24 h: 192.168.88.190 (1.431 yêu cầu), .183, 192.168.40.81, NetBird 10.77.x.
+`hgvm-gate` (NetBird userspace): 8092 -> 127.0.0.1:8092 (hgvm-tv home), 80 -> 127.0.0.1:8090 (web home TRỰC TIẾP, không VIP).
+Sau C-6: web home dự phòng + DB home bị thay bằng bản .178 mỗi 5 phút -> TV mất phiên/tiến độ, đăng nhập/duyệt thiết bị
+mới hỏng, ghi bị đè. => Phải làm trước (hoặc cùng) C-6 phần GĐ D: D-1…D-3 (đề xuất trong trả lời cho người dùng).
+**NX3** – `c3-home.sh precheck` thêm: drop-in có HGVM_BRAIN_CONNECT; worker API -> .244 = 401, -> .178 = 503 (403 = SAI);
+hgvm-tv còn HGVM_TV_MAIN=127.0.0.1 -> SAI; hgvm-gate còn 127.0.0.1 -> SAI. Chỉ đọc đúng 2 biến đó (không in Env khác).
