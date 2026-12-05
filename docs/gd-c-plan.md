@@ -45,3 +45,18 @@ D3 duyệt ở C-5; D4 tối cuối tuần, hẹn sau.
 - D2 Dịch Ollama: (a) Ollama home nghe trên .242 chỉ cho .178 (đổi home) – dịch chạy khi home bật; (b) tắt dịch khi .178 brain.
 - D3 Duyệt tạo token worker trong DB thật (C-5).
 - D4 Giờ làm C-6.
+
+## C-2 – chi tiết (CHỜ DUYỆT; chưa sửa deploy/hgvm-178/docker-compose.yml vì hook vai trò chạy compose up từ file này)
+D1 XONG 05/12/2026 (người dùng): .178 mount rclone ro 5 nguồn cùng đường dẫn home – /home/vuminh/workspace/mnt/{TV1K,TV1K1,
+LTTA_New,LTTA_2024,LTTA_Meback} (rclone-tv1k|tv1k1|ltta|ltta2024|lttameback, cache /srv/yt/rclone-cache). Đã kiểm: fuse.rclone
+ro, số mục gốc khớp home (1/2/207/9/2).
+Sửa compose .178 (khi duyệt):
+- volumes thêm 5 dòng như home: `{ type: bind, source: /home/vuminh/workspace/mnt/<SRC>, target: /cloud/<SRC>, read_only: true,
+  bind: { propagation: rslave } }` (HGVM_CLOUD_ROOT mặc định /cloud – như home).
+- HGVM_CLOUD_AUTO "1", HGVM_BACKLOG_GB_DAY "0", HGVM_BACKLOG_ACTIVE "2" như home (đang thiếu ở .178).
+- HGVM_YT_TRANSPORT: api ; HGVM_WORKER_CHANNELS: "fetch,yt-admin,subs,import" (chỉ có tác dụng khi brain – ensure_channels bỏ qua ở standby).
+- HGVM_TRANSLATE_URL "" giữ nguyên (D2).
+- env_file /srv/yt/secrets/hgvm-brain.env: NGƯỜI DÙNG tự tạo (TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID; 600 vuminh).
+Rồi build image hgvm-movie:178 từ src (có C-0) và up -d: web .178 vẫn STANDBY (không ai xem qua .178 khi VIP ở home).
+Kiểm: healthz standby, trong container `ls /cloud/TV1K1` thấy dữ liệu, cloud.mounted() True, worker API 503 (standby).
+Quay lại: git checkout compose cũ + `docker tag` image cũ (tag hgvm-movie:178-pre-c2 trước khi build) + up -d.
