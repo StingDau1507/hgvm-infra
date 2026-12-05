@@ -113,3 +113,11 @@ B-4 (.178 + home): Claude tạo ~/.ssh/id_ed25519_datasync trên .178; người 
 B-5 (home): c3-home.sh sync (chạy thử: phải BỎ QUA vì home là đầu não/giữ VIP).
 B-6 (home): c3-home.sh cron -> sau 5 phút kiểm ~/hgvm-ha/db-sync.log trên home: "giữ VIP – NGỪNG" (bỏ qua đúng).
 C-1 (home, sudo): sudo bash ~/hgvm-ha/c3/c3-home.sh handback.   C-2 (.178, sudo): cài hgvm-handback.sh mới cho .178.
+
+### Nhật ký C-3b
+- B-0 xong (gói c3 trên home). B-1 xong: 3 khoá home; .178 authorized_keys +3 dòng (sao lưu authorized_keys.bak-20261205-094708).
+- B-2 xong (lần 2, sau sửa test-keys f2100a1): known_hosts khớp SHA256:cuULR0FE…7bg; dbsync rc=3, datasync rc=2 (từ chối – đúng),
+  hgvmctl rc=0 status secondary.
+- B-3 xong 10:01:07: home db-export.sh mới (sao lưu ~/hgvm-ha/db-export.sh.bak-20261205-100107) + data-export.sh.
+  Kiểm .178: lượt cron 10:05:09 ok hgvm-20261205-100501.db 250M 8s, symlink trỏ bản này, integrity_check ok, web .178 healthy.
+- B-4: khoá .178 ~/.ssh/id_ed25519_datasync (SHA256:8Y3gHTAgeuLf4JfmIQwgPuFHl2kTI8OptP8fCN2sfpY) – chờ người dùng thêm dòng trên home.
