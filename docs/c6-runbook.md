@@ -103,3 +103,10 @@ hgvm-tv còn HGVM_TV_MAIN=127.0.0.1 -> SAI; hgvm-gate còn 127.0.0.1 -> SAI. Ch�
   tcp thô -> lan=True (tái hiện lỗi); Range 206 khớp từng byte; 2 yêu cầu dồn -> chỉ 1 tới đích. 8093 (gate, 127.0.0.1) giữ TCP thô.
 - P-3 XONG 14:16:27 (gói c3-5e2e51d, sao lưu ~/hgvm-ha/c3.bak-p3-20261205-141627). P-4 XONG 14:19:21 (sao lưu bak-d2-20261205-141921,
   không container nào tạo lại). P-5 XONG 14:28 (hgvm-fwd bảng brain, hgvm-tv giữ nguyên). precheck home 14:28: chỉ còn SAI D-3 gate (P-6).
+
+## Việc dồn lại – làm khi người dùng VỀ NHÀ (quyết định 05/12/2026 ~15:10: C-6 chạy khi người dùng ở ngoài, chỉ qua terminal Tailscale)
+- [ ] TV LAN .190: xem 1 phim qua .243:8092 (sau C-6 đi hgvm-fwd http+ -> hgvm-tv .178), tiến độ xem ghi vào DB .178, log hgvm-tv .178 thấy IP .190 (không phải .243).
+- [ ] App ĐT qua NetBird (4G): đăng nhập, phát 1 phim remux + 1 phim transcode; trình duyệt http://10.77.173.220/ (cổng 80 -> hgvm-fwd 8093 -> web; CHƯA có client thật nào thử đường này).
+- [ ] Router: kiểm .244 (VIP) – NAT/hairpin/WAN pinning khi VIP ở .178 (nghi vấn tốc độ ngoài mạng: WAN pinning .244 hoặc Cloudflare proxy).
+- [ ] Đo tốc độ 4G trước/sau (mở app tới trang chủ; bấm phát tới hình đầu – cùng 1 phim remux + 1 tập VP9 transcode; 3 lần mỗi mục), kèm log máy chủ cùng phút.
+- [ ] Tốc độ qua hgvm-gate (userspace netstack): đo MB/s + byte đầu qua 10.77.173.220:8092 so LAN .243:8092 (261–269 MB/s, đo 05/12) – cần một peer NetBird (client tạm, người dùng duyệt) hoặc đo từ điện thoại. Peer ĐT Direct hay Relayed lúc xem: chưa xác định.

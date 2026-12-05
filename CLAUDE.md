@@ -172,7 +172,10 @@ hoàn toàn. Chỉ sử dụng dữ liệu từ xpen240, local."
   http+0.0.0.0:8092 -> .178:8092 (chế độ http: nối IP thật vào X-Forwarded-For, Connection: close – sửa lỗi khách qua .243
   thành LAN/quản trị và giả XFF), 127.0.0.1:8093 -> .178:8090 (TCP thô, chỉ gate). Web .178 mở 192.168.88.178:8090 (LAN),
   tin proxy .242/.243. P-1…P-5 XONG 05/12 (P-4 sao lưu home /usr/local/lib/hgvm-role/bak-d2-20261205-141921; P-5 hgvm-fwd
-  chạy 14:28, quay lại `bash /usr/local/lib/hgvm-role/fwd-run.sh stop`). CÒN: P-6 (c3-home.sh d3-gate, sát giờ C-6, giờ vắng), P-7 thử.
+  chạy 14:28, quay lại `bash /usr/local/lib/hgvm-role/fwd-run.sh stop`). P-6 XONG 14:33:15 (gate 80 -> 127.0.0.1:8093, sao lưu
+  /opt/docker-stack/netbird/docker-compose.yml.bak-d3-20261205-143314). P-7: app ĐT qua NetBird 8092 đạt (14:35, IP 10.77.x).
+  ⚠ VIỆC DỒN LẠI KHI NGƯỜI DÙNG VỀ NHÀ (C-6 chạy lúc người dùng ở ngoài): TV LAN .190, app NetBird + trình duyệt cổng 80,
+  router/.244 (WAN pinning?), đo tốc độ 4G trước/sau, tốc độ qua hgvm-gate (userspace) – danh sách ở cuối docs/c6-runbook.md.
 - claude-tmux.service (05/12/2026, người dùng cài): /etc/systemd/system/claude-tmux.service ĐÃ enabled, CHƯA start – chạy
   từ lần khởi động sau: tmux phiên "claude" ở ~/hgvm-yt, `claude --continue || claude`, không bỏ qua xác nhận quyền.
   Dùng: `tmux attach -t claude`. Quay lại: sudo systemctl disable --now claude-tmux && sudo rm
