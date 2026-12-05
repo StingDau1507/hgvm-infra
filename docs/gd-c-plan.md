@@ -126,3 +126,4 @@ C-1 (home, sudo): sudo bash ~/hgvm-ha/c3/c3-home.sh handback.   C-2 (.178, sudo)
   `2-59/5 … ionice -c3 nice -n 10 …/data-sync.sh >> ~/hgvm-data/data-sync.log`. Lượt đầu 10:22:05: 1.031 file 32,6 MB (subs 442,
   vi-detect 530, import 55 *.json…), 0 *.log, không xoá (không --delete).
 - B-5 xong 10:23:42: home ~/hgvm-ha/{db-sync,data-sync}.sh (data-sync bản b9ef6eb), chạy thử bỏ qua đúng (giữ VIP/đầu não).
+- B-6 xong 10:26:58: crontab home 1 dòng (sao lưu ~/hgvm-ha/crontab.bak-20261205-102658). Lượt 10:30:01: db-sync "vuminh-home đang giữ VIP – NGỪNG", data-sync "không kéo data"; hgvm.db home vẫn file thật; web healthy; .244 ở home. C-3b XONG.
