@@ -26,7 +26,9 @@ t0=$(date +%s)
 DRYF=(); [ "${DRY:-0}" = 1 ] && DRYF=(--dry-run --stats)     # DRY=1: chỉ liệt kê, không ghi
 # Bỏ *.log (05/12/2026, người dùng): nhật ký chạy ~97% dung lượng import/, không cần cho thế chỗ; *.json trạng thái vẫn chép.
 # --bwlimit: KiB/s (mặc định 10240 ≈ 10 MB/s, đổi bằng BWLIMIT). Không --delete.
-"$RSYNC" -a "${DRYF[@]}" --ignore-missing-args --exclude='*.tmp' --exclude='.*.tmp' --exclude='*.log' \
+# --no-owner --no-group (05/12/2026): chạy bằng user vuminh, không đổi chủ/nhóm được file của root có sẵn ở đích
+# (vd import/crontab-root.bak-* trên home: root:root) -> rsync mã 23 làm hỏng handback ngược. File mới vẫn là vuminh.
+"$RSYNC" -a --no-owner --no-group "${DRYF[@]}" --ignore-missing-args --exclude='*.tmp' --exclude='.*.tmp' --exclude='*.log' \
   --bwlimit="${BWLIMIT:-10240}" --timeout=120 \
   -e "ssh -T -i $KEY -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=10" "${src[@]}" "$DATA/"
 echo "$(date '+%F %T') data ok trong $(( $(date +%s) - t0 ))s"
