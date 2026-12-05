@@ -121,3 +121,8 @@ C-1 (home, sudo): sudo bash ~/hgvm-ha/c3/c3-home.sh handback.   C-2 (.178, sudo)
 - B-3 xong 10:01:07: home db-export.sh mới (sao lưu ~/hgvm-ha/db-export.sh.bak-20261205-100107) + data-export.sh.
   Kiểm .178: lượt cron 10:05:09 ok hgvm-20261205-100501.db 250M 8s, symlink trỏ bản này, integrity_check ok, web .178 healthy.
 - B-4: khoá .178 ~/.ssh/id_ed25519_datasync (SHA256:8Y3gHTAgeuLf4JfmIQwgPuFHl2kTI8OptP8fCN2sfpY) – chờ người dùng thêm dòng trên home.
+- B-4 xong 10:10:05: home authorized_keys 4 dòng (sao lưu authorized_keys.bak-20261205-101005). DRY .178 đạt; hgvm.db bị từ chối.
+- data-sync: bỏ *.log + --bwlimit 10240 (b9ef6eb). Cron .178 (người dùng cài 10:21:45, sao lưu ~/hgvm-ha/crontab.bak-20261205-102145):
+  `2-59/5 … ionice -c3 nice -n 10 …/data-sync.sh >> ~/hgvm-data/data-sync.log`. Lượt đầu 10:22:05: 1.031 file 32,6 MB (subs 442,
+  vi-detect 530, import 55 *.json…), 0 *.log, không xoá (không --delete).
+- B-5 xong 10:23:42: home ~/hgvm-ha/{db-sync,data-sync}.sh (data-sync bản b9ef6eb), chạy thử bỏ qua đúng (giữ VIP/đầu não).
