@@ -184,3 +184,42 @@ Còn thiếu (chưa sửa, chờ duyệt):
   - hgvm-tv: bấm dừng khi app còn xin đoạn -> `FileNotFoundError .../eN/out.mp4` (500 + traceback trong log). Vô hại với người
     xem; nên trả 410/404 lặng lẽ khi phiên đã dừng.
   - `--proxy-headers`: KHÔNG bật; ghi IP thật vào log app (IP đã đúng trong DB plays/audit).
+
+## ⚠ QUY TẮC tạo lại container web/tv trên .178 (bài học 05/12/2026 20:44)
+- Triển khai gói stream lúc 20:44 bằng `docker compose up -d hgvm-movie` TRỰC TIẾP -> web lên **HGVM_STANDBY=1** (mặc định
+  của compose .178) dù .178 là đầu não: khoá quản trị, không scheduler, worker API 503 (runner home mất việc). Người xem
+  và hgvm-tv không ảnh hưởng, VIP không nhảy (healthz vẫn 200). Sửa: `bash /usr/local/lib/hgvm-role/role-web.sh brain`.
+- **Web .178: CHỈ** `bash /usr/local/lib/hgvm-role/role-web.sh <vai trò hiện tại>` (brain nếu `/run/hgvm-role/state.json`
+  role=brain, ngược lại secondary). role-web.sh đặt HGVM_STANDBY/HGVM_SCHEDULER rồi `compose up -d --no-build`.
+  KHÔNG gọi `docker compose up` trực tiếp. **TV .178: CHỈ** `bash ~/hgvm-yt/deploy/hgvm-178/tv-run.sh` (đúng lệnh hook brain).
+- Ngược chiều ở HOME: compose home mặc định HGVM_STANDBY=0 -> gọi compose up trực tiếp khi home là SECONDARY sẽ ra web
+  GHI ĐƯỢC + scheduler + Telegram (hai đầu não ghi). Trên home cũng chỉ dùng role-web.sh <vai trò>.
+- KIỂM SAU MỌI LẦN TẠO LẠI CONTAINER WEB (bắt buộc, cả hai máy):
+  `docker exec hgvm-movie sh -c 'env | grep -E "^HGVM_(STANDBY|SCHEDULER)="'` phải khớp vai trò
+  (brain: STANDBY=0 SCHEDULER=1; secondary: STANDBY=1 SCHEDULER=0) + `docker inspect -f '{{.Image}}' hgvm-movie` đúng image.
+
+### Gói stream (src 19d8e2f) – lệnh ĐÚNG (.178, vuminh, mỗi dòng một lệnh)
+Triển khai:
+1. `python3 /usr/local/lib/hgvm-role/hgvm_role.py --config /etc/hgvm-role.json maint on 15m`
+2. `docker tag hgvm-movie:178 hgvm-movie:178-pre-hw` ; `docker tag hgvm-tv:178 hgvm-tv:178-pre-hw` (đã làm 20:44: pre-hw = 8ced2c90 / 82ddb5fb)
+3. `docker tag hgvm-movie:178-hw hgvm-movie:178` ; `docker tag hgvm-tv:178-hw hgvm-tv:178`
+4. `bash /usr/local/lib/hgvm-role/role-web.sh brain`   (in `web: brain (HGVM_STANDBY=0) health=healthy`)
+5. `bash ~/hgvm-yt/deploy/hgvm-178/tv-run.sh`         (in `health=healthy`)
+6. Kiểm STANDBY/SCHEDULER/image như trên, theo dõi 15 phút, rồi `... maint off`.
+Lùi:
+1. `... maint on 15m`
+2. `docker tag hgvm-movie:178-pre-hw hgvm-movie:178` ; `docker tag hgvm-tv:178-pre-hw hgvm-tv:178`
+3. `bash /usr/local/lib/hgvm-role/role-web.sh brain`
+4. `bash ~/hgvm-yt/deploy/hgvm-178/tv-run.sh`
+5. Kiểm STANDBY/SCHEDULER/image, rồi `... maint off`.
+Tắt nhanh từng tính năng (vẫn image mới): HGVM_VAAPI_HWDEC=0 / HGVM_SAVER_REMUX_KBPS=0 – cần tạo lại container (qua role-web.sh / tv-run.sh).
+
+### Đối chiếu các chỗ còn gọi compose up trực tiếp (05/12/2026)
+- docs/gd-c-plan.md C-2 "Quay lại" (dòng 67, 78): LỊCH SỬ, đúng lúc đó (.178 secondary, có `HGVM_STANDBY=1` tường minh).
+  NAY KHÔNG DÙNG – .178 là brain; lùi image web theo mục trên (role-web.sh).
+- docs/c6-runbook.md P-1 (D-3): lịch sử, làm khi .178 secondary.
+- deploy/home/deploy-code-home.sh:31 và rollback-code-home.sh:11 (H-3 trên home): gọi `docker compose up -d hgvm-movie`
+  trực tiếp, compose home mặc định STANDBY=0 -> NAY home là SECONDARY: chạy lại 2 script này sẽ ra web home ghi được.
+  KHÔNG DÙNG cho tới khi sửa thành role-web.sh <vai trò> (chờ duyệt – việc trên home).
+- deploy/h1-home/{apply,rollback}-h1.sh (Caddy), c3-home.sh (hgvm-gate): compose up dịch vụ KHÁC web, không có cờ STANDBY – không ảnh hưởng.
+- deploy/role/role-web.sh: chỗ hợp lệ duy nhất (sha 795595df… = bản cài /usr/local/lib/hgvm-role).
