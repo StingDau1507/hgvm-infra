@@ -25,15 +25,99 @@ phim.vuminh.online, phim.hgvm.io.vn {
     }
 }
 
-# Các site phụ thuộc vuminh-home: khi .178 giữ VIP nghĩa là máy chính đang tắt -> báo rõ thay vì lỗi kết nối.
-home.vuminh.online, hgvm.io.vn, www.hgvm.io.vn, nas240.vuminh.online, nas250.vuminh.online, netbird.hgvm.io.vn {
+# GĐ C (C-1): các site của vuminh-home. Khi .178 giữ VIP (đầu não) mà home vẫn bật -> chuyển tiếp tới dịch vụ trên home.
+# Luật chặn ngoài mạng nhà áp NGAY TẠI .178 (giống hệt Caddyfile home): nếu chỉ chuyển cho Caddy home, home thấy mọi
+# yêu cầu đến từ .178 (trong LAN) -> luật remote_ip ở home mất tác dụng.
+# Home tắt / dịch vụ không trả lời -> 503 như cũ.
+(home_down) {
+    handle_errors {
+        header Content-Type "text/plain; charset=utf-8"
+        respond "May chinh HGVM (vuminh-home) dang tat. Chi xem phim tai https://phim.hgvm.io.vn" 503
+    }
+}
+(site_log) {
     log {
-        output file /data/logs/maychinh.log {
+        output file /data/logs/{args[0]}.log {
             roll_size 10mb
             roll_keep 5
             roll_keep_for 720h
         }
     }
-    header Content-Type "text/plain; charset=utf-8"
-    respond "May chinh HGVM (vuminh-home) dang tat. Chi xem phim tai https://phim.hgvm.io.vn" 503
+}
+(fwd_headers) {
+    header_up Host {host}
+    header_up X-Real-IP {remote_host}
+    header_up X-Forwarded-For {remote_host}
+    header_up X-Forwarded-Proto {scheme}
+}
+
+home.vuminh.online, hgvm.io.vn, www.hgvm.io.vn {
+    import site_log home
+    import home_down
+    reverse_proxy 192.168.88.243:51000 {
+        import fwd_headers
+    }
+}
+
+nas240.vuminh.online {
+    import site_log nas240
+    import home_down
+    route {
+        @outside not remote_ip 192.168.88.0/24 100.64.0.0/10
+        respond @outside "Chi truy cap duoc trong mang nha" 403
+        forward_auth 192.168.88.243:51000 {
+            uri /verify
+        }
+        reverse_proxy 192.168.88.240:5000 {
+            import fwd_headers
+            header_up Upgrade {http.request.header.Upgrade}
+            header_up Connection {http.request.header.Connection}
+        }
+    }
+}
+
+nas250.vuminh.online {
+    import site_log nas250
+    import home_down
+    route {
+        @outside not remote_ip 192.168.88.0/24 100.64.0.0/10
+        respond @outside "Chi truy cap duoc trong mang nha" 403
+        forward_auth 192.168.88.243:51000 {
+            uri /verify
+        }
+        reverse_proxy 192.168.88.250:5000 {
+            import fwd_headers
+            header_up Upgrade {http.request.header.Upgrade}
+            header_up Connection {http.request.header.Connection}
+        }
+    }
+}
+
+# NetBird server chỉ nghe 127.0.0.1 trên home -> phải qua Caddy home (TLS, đúng tên miền). gRPC cần HTTP/2.
+netbird.hgvm.io.vn {
+    import site_log netbird
+    import home_down
+    route {
+        @private {
+            not remote_ip 192.168.88.0/24 192.168.40.0/24 100.64.0.0/10 172.16.0.0/12
+            not path /relay* /oauth2/* /management.ManagementService/* /signalexchange.SignalExchange/* /hgvm/enroll
+        }
+        respond @private "Chi truy cap duoc trong mang nha" 403
+        @grpc header Content-Type application/grpc*
+        reverse_proxy @grpc https://192.168.88.242 {
+            flush_interval -1
+            header_up Host {host}
+            transport http {
+                tls_server_name netbird.hgvm.io.vn
+                versions 2
+            }
+        }
+        reverse_proxy https://192.168.88.242 {
+            flush_interval -1
+            header_up Host {host}
+            transport http {
+                tls_server_name netbird.hgvm.io.vn
+            }
+        }
+    }
 }

@@ -1,4 +1,6 @@
-# GĐ C – chuyển đầu não sang .178 (có đường quay lại) – CHỜ DUYỆT TỪNG BƯỚC
+# GĐ C – chuyển đầu não sang .178 (có đường quay lại) – ĐÃ DUYỆT 05/12/2026, làm TỪNG BƯỚC
+
+ĐÃ LÀM: C-0 (src 25a6928), C-1 (05/12). Tiếp: C-2 chờ duyệt.
 
 Lập 05/12/2026. Theo docs/ha-plan.md mục 3 (C) + mục 8. KHÔNG gồm GĐ D (NetBird/hgvm-tv/gate vẫn ở home), E, F.
 Mỗi thay đổi trên vuminh-home: hỏi riêng. sudo: người dùng tự gõ.
@@ -34,7 +36,10 @@ Mỗi thay đổi trên vuminh-home: hỏi riêng. sudo: người dùng tự gõ
 | C-8 | Luồng phát (ha-plan mục 8): direct play mở rộng, VAAPI trọn vẹn, -extra_hw_frames – thử trên .178 rồi triển khai (bật bảo trì) | Claude, .178 | không | ~20 s web khởi động lại (giờ vắng) | image cũ |
 | C-9 | 1 tuần chạy thật + ngày thử home tắt (phần web/YouTube; app/NetBird phải chờ GĐ D) | người dùng | – | có (ngày thử) | – |
 
-## Cần người dùng quyết trước C-2
+## Quyết định 05/12/2026: D1 rclone ro (sau C-2, người dùng scp rclone.conf); D2 tắt dịch khi .178 đầu não (việc không mất);
+D3 duyệt ở C-5; D4 tối cuối tuần, hẹn sau.
+
+## (cũ) Cần người dùng quyết trước C-2
 - D1 Nguồn cloud trên .178: (a) mount rclone chỉ đọc trên .178 (cài rclone, người dùng chép rclone.conf) – khuyên;
   (b) không mount: yêu cầu phim khớp cloud chờ admin, chỉ mục cloud đóng băng khi .178 là brain.
 - D2 Dịch Ollama: (a) Ollama home nghe trên .242 chỉ cho .178 (đổi home) – dịch chạy khi home bật; (b) tắt dịch khi .178 brain.

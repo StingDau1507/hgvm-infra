@@ -115,6 +115,25 @@ hoàn toàn. Chỉ sử dụng dữ liệu từ xpen240, local."
   Quay lại: `sudo cp /etc/keepalived/keepalived.conf.bak-role-20261205-0829 /etc/keepalived/keepalived.conf && sudo
   systemctl reload keepalived`. CHƯA thử bảo trì + dừng Caddy với cấu hình mới: làm lần tới khi cần restart Caddy/web.
   GĐ A+B trên home XONG (H-8 chrony hoãn). chrony: chưa cần.
+- GĐ C ĐÃ DUYỆT 05/12/2026 – kế hoạch docs/gd-c-plan.md (C-0…C-9), duyệt TỪNG bước. Quyết định: D1 rclone ro trên .178
+  (sau C-2, người dùng tự scp rclone.conf); D2 TẮT dịch khi .178 là đầu não (việc dịch không mất – tính lại từ DB, chạy khi
+  đầu não có Ollama); D3 token worker chỉ duyệt ở C-5 (file 600, không in, kèm lệnh thu hồi); D4 C-6 tối cuối tuần (hẹn sau).
+  C-0 XONG (src 25a6928): cloud.mounted(); đầu não không mount cloud -> không tìm nguồn, không chặn/tạm dừng nguồn do đọc
+  cục bộ lỗi, libclean hoãn, quản trị "tìm lại nguồn" 503 (giữ ứng viên cũ); lỗi do runner (máy có mount) báo về vẫn
+  tạm dừng nguồn như cũ. tests/test_cloud_unmounted.py 10 test (/cloud trống/không có/thư mục rỗng -> giữ chỉ mục).
+  Toàn bộ src: 323 đạt, 5 lỗi có sẵn.
+  C-1 XONG 05/12/2026: Caddy .178 (deploy/caddy-178/Caddyfile) – 6 site của home không còn 503 cố định mà CHUYỂN TIẾP:
+  home.vuminh.online/hgvm.io.vn/www -> 192.168.88.243:51000 (gate); nas240/250 -> luật 403 ngoài nhà + forward_auth gate +
+  NAS :5000; netbird -> luật @private như home rồi qua Caddy home https://192.168.88.242 (NetBird chỉ nghe 127.0.0.1;
+  CẦN header_up Host {host} – thiếu thì Caddy home trả 200 rỗng). Luật chặn áp TẠI .178 vì home chỉ thấy IP .178.
+  Home tắt -> 503 như cũ (đã thử bằng Caddy tạm). Đã thử curl --resolve: mọi site trùng mã/size với đi thẳng home; gRPC
+  NetBird, websocket /relay /ws-proxy 101; nguồn ngoài -> nas 403. Quay lại: `git -C ~/hgvm-yt show 51d82c7:deploy/caddy-178/Caddyfile
+  > ~/hgvm-yt/deploy/caddy-178/Caddyfile && docker exec caddy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile`
+  (ghi bằng > để giữ inode – file bind-mount đơn). CHƯA kiểm được: hgvm-gate có dùng IP .178 thay IP khách không (XFF).
+- claude-tmux.service (05/12/2026, người dùng cài): /etc/systemd/system/claude-tmux.service ĐÃ enabled, CHƯA start – chạy
+  từ lần khởi động sau: tmux phiên "claude" ở ~/hgvm-yt, `claude --continue || claude`, không bỏ qua xác nhận quyền.
+  Dùng: `tmux attach -t claude`. Quay lại: sudo systemctl disable --now claude-tmux && sudo rm
+  /etc/systemd/system/claude-tmux.service && sudo systemctl daemon-reload.
 - SMART hằng tuần: deploy/smart/ (timer Chủ nhật 08:00, mốc CRC 15) – ĐÃ CÀI 04/12/2026.
 - Mã web phim chép từ vuminh-home (/opt/docker-stack/HGVM/Movie, KHÔNG có git ở đó) về `src/` (git, commit đầu = bản chụp
   04/12/2026; không có data/ và .env*). App có nhiều luồng nền (scheduler quét/sao lưu/charts/cloud, importer, translate,
