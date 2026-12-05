@@ -176,6 +176,7 @@ hoàn toàn. Chỉ sử dụng dữ liệu từ xpen240, local."
   /opt/docker-stack/netbird/docker-compose.yml.bak-d3-20261205-143314). P-7: app ĐT qua NetBird 8092 đạt (14:35, IP 10.77.x).
   ⚠ VIỆC DỒN LẠI KHI NGƯỜI DÙNG VỀ NHÀ (C-6 chạy lúc người dùng ở ngoài): TV LAN .190, app NetBird + trình duyệt cổng 80,
   router/.244 (WAN pinning?), đo tốc độ 4G trước/sau, tốc độ qua hgvm-gate (userspace) – danh sách ở cuối docs/c6-runbook.md.
+  hgvm-videtect (Whisper CPU trên home) ĐÃ DỪNG TAY 05/12 16:05 do quá nhiệt (97 °C) – KHÔNG bật lại khi chưa có kế hoạch.
 - claude-tmux.service (05/12/2026, người dùng cài): /etc/systemd/system/claude-tmux.service ĐÃ enabled, CHƯA start – chạy
   từ lần khởi động sau: tmux phiên "claude" ở ~/hgvm-yt, `claude --continue || claude`, không bỏ qua xác nhận quyền.
   Dùng: `tmux attach -t claude`. Quay lại: sudo systemctl disable --now claude-tmux && sudo rm

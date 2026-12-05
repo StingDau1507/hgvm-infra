@@ -112,7 +112,11 @@ hgvm-tv còn HGVM_TV_MAIN=127.0.0.1 -> SAI; hgvm-gate còn 127.0.0.1 -> SAI. Ch�
 - [ ] Tốc độ qua hgvm-gate (userspace netstack): đo MB/s + byte đầu qua 10.77.173.220:8092 so LAN .243:8092 (261–269 MB/s, đo 05/12) – cần một peer NetBird (client tạm, người dùng duyệt) hoặc đo từ điện thoại. Peer ĐT Direct hay Relayed lúc xem: chưa xác định.
 - [ ] hgvm-videtect trên home (Whisper large-v3 CPU, 8 luồng, ~790% CPU, 05/12 15:38 load 10,5 / 78–86 °C): ghi kết quả vào
   home data/vi-detect; SAU C-6 data-sync chỉ kéo .178 -> home nên kết quả mới KHÔNG tới web .178 (phí CPU, có thể bị ghi đè).
-  QUYẾT 05/12: KHÔNG dừng trước C-6 (chỉ dừng khẩn cấp `docker stop hgvm-videtect` nếu CPU home > 90 °C – Claude theo dõi).
+  ĐÃ DỪNG TAY 05/12/2026 16:05:31 (người dùng, `docker stop hgvm-videtect`, exit 143) sau các đỉnh 93/97/96 °C (15:54–16:00,
+  đáy lên 84 °C). KHÔNG BẬT LẠI cho tới khi có kế hoạch: giới hạn --threads/--cpus, chỉ chạy đêm, hoặc chuyển GPU / .178
+  (restart=unless-stopped -> khởi động lại máy cũng không tự bật; bật lại = `docker start hgvm-videtect`). Phim đang nhận
+  diện dở (Fist of the North Star) sẽ làm lại từ đầu.
+  (Trước đó) QUYẾT 05/12: KHÔNG dừng trước C-6 (chỉ dừng khẩn cấp `docker stop hgvm-videtect` nếu CPU home > 90 °C – Claude theo dõi).
   NGAY SAU C-6 (xong bước 6 + kiểm): đề xuất người dùng dừng videtect. GĐ sau – chọn một: (a) đồng bộ 2 chiều riêng
   data/vi-detect (home đẩy kết quả lên .178, khoá rrsync ghi giới hạn đúng thư mục đó) hoặc (b) chuyển videtect sang .178
   (đọc DB đầu não, CPU i5-8500 yếu hơn -> threads thấp/chạy đêm) hoặc (c) chạy như việc worker qua API (kết quả gửi về đầu não).
