@@ -133,7 +133,10 @@ hoàn toàn. Chỉ sử dụng dữ liệu từ xpen240, local."
   C-2 (bước 1,2,4,5) XONG 05/12/2026: compose .178 thêm /cloud/* (rclone ro .178, D1) + HGVM_CLOUD_AUTO/BACKLOG/
   YT_TRANSPORT=api/WORKER_CHANNELS (chỉ tác dụng khi brain – đã xác minh trong mã), image mới, vẫn standby. Image cũ
   hgvm-movie:178-pre-c2. Telegram token/chat đã có trong DB settings (ưu tiên hơn env) -> hgvm-brain.env không bắt buộc.
-  TRƯỚC C-6 PHẢI kiểm hgvm-gate dùng XFF hay IP kết nối (xem docs/gd-c-plan.md). C-3 chờ duyệt.
+  Gate/XFF ĐÃ KIỂM 05/12 (chỉ đọc): cổng 51000 = hgvm_server (HGVM/backend.py), chỉ xét cookie phiên + X-Forwarded-Host,
+  không theo IP -> không cần sửa. C-3a XONG 05/12/2026: db-export (chỉ khi brain), data-export (rrsync -ro, danh sách),
+  db-sync tham số theo máy + sao lưu file thật lần đầu, data-sync (không --delete); tests/test_sync_export.sh 28 đạt;
+  ~/hgvm-ha/{db,data}-export.sh trên .178, chưa có dòng authorized_keys. C-3b/C-3c chờ duyệt từng bước (docs/gd-c-plan.md).
 - claude-tmux.service (05/12/2026, người dùng cài): /etc/systemd/system/claude-tmux.service ĐÃ enabled, CHƯA start – chạy
   từ lần khởi động sau: tmux phiên "claude" ở ~/hgvm-yt, `claude --continue || claude`, không bỏ qua xác nhận quyền.
   Dùng: `tmux attach -t claude`. Quay lại: sudo systemctl disable --now claude-tmux && sudo rm

@@ -1,8 +1,11 @@
 # GĐ C – chuyển đầu não sang .178 (có đường quay lại) – ĐÃ DUYỆT 05/12/2026, làm TỪNG BƯỚC
 
-ĐÃ LÀM: C-0 (src 25a6928), C-1, C-2 bước 1/2/4/5 (05/12). Tiếp: C-3 chờ duyệt.
-PHẢI XONG TRƯỚC C-6: kiểm hgvm-gate (51000) lấy IP khách từ X-Forwarded-For hay từ IP kết nối (.178 chuyển tiếp ->
-gate thấy 192.168.88.178). Nếu theo IP kết nối thì gate coi mọi khách là trong LAN -> phải sửa (gate tin XFF từ .178).
+ĐÃ LÀM: C-0 (src 25a6928), C-1, C-2 bước 1/2/4/5, C-3a (05/12). Tiếp: C-3b, C-3c chờ duyệt TỪNG bước.
+ĐÃ KIỂM 05/12/2026 (chỉ đọc) – "gate" cổng 51000: thực ra là hgvm_server (/opt/docker-stack/HGVM/backend.py, FastAPI, demo
+cũ), KHÔNG phải container hgvm-gate (đó là bộ chuyển tiếp NetBird, mạng host). backend.py KHÔNG quyết định gì theo IP: chỉ
+cookie phiên (SessionMiddleware) + X-Forwarded-Host trong /verify (Caddy forward_auth tự gửi). IP khách chỉ dùng để GHI
+lịch sử xem (X-Forwarded-For trước, không có mới dùng IP kết nối) – .178 gửi XFF = IP khách thật như home. -> KHÔNG cần sửa.
+Luật chặn theo IP duy nhất là remote_ip trong Caddy – đã áp tại .178 (C-1).
 
 Lập 05/12/2026. Theo docs/ha-plan.md mục 3 (C) + mục 8. KHÔNG gồm GĐ D (NetBird/hgvm-tv/gate vẫn ở home), E, F.
 Mỗi thay đổi trên vuminh-home: hỏi riêng. sudo: người dùng tự gõ.
@@ -73,3 +76,28 @@ Telegram: token + chat nằm trong DB settings (telegram_token/telegram_chat –
 được, không cần hgvm-brain.env. Chỉ máy KHÔNG standby mới poll -> handback: home đóng băng (standby) trước, .178 lên sau.
 Quay lại C-2: `git -C ~/hgvm-yt checkout 834a4a1 -- deploy/hgvm-178/docker-compose.yml && docker tag hgvm-movie:178-pre-c2
 hgvm-movie:178 && HGVM_STANDBY=1 HGVM_SCHEDULER=0 docker compose -f ~/hgvm-yt/deploy/hgvm-178/docker-compose.yml up -d hgvm-movie`.
+
+## C-3a – ĐÃ LÀM 05/12/2026 (chỉ .178)
+- deploy/standby/db-export.sh: dùng chung 2 chiều (DB theo hostname); CHỈ xuất khi máy này role=brain (exit 3 nếu không) –
+  máy dự phòng không cho kéo bản cũ của nó. freeze khi handback không đổi state.json -> máy trả quyền vẫn xuất được.
+- deploy/standby/data-export.sh (mới): forced command, chỉ `rsync --server --sender`, chỉ mục: subs import vi-detect tv-app
+  yt-cookies.json dup_plan.json ltta_diff.json xpen240-sao-luu-uu-tien.txt (không DB, cache, db-slots, backups); chặn
+  ký tự lạ/..; bỏ mục chưa tồn tại; rrsync -ro; chỉ khi là brain.
+- deploy/standby/db-sync.sh: tham số theo hostname (home: DATA=/opt/docker-stack/HGVM/Movie/data, SRC=.178,
+  KEY=~/.ssh/id_ed25519_dbsync178); lần đầu hgvm.db là file thật -> .backup sang db-slots/hgvm-pre-symlink-<ts>.db (không tự
+  dọn) rồi mới đổi symlink. Cron .178 dùng thẳng file này – đã chạy thử: ok như cũ.
+- deploy/standby/data-sync.sh (mới): dự phòng kéo data, KHÔNG --delete, bỏ khi giữ VIP/là brain; FORCE=1 cho handback.
+- tests/test_sync_export.sh: 28 đạt (ssh giả + rrsync/rsync/sqlite3 thật). test_handback.sh 13 đạt.
+- Đã cài ~/hgvm-ha/{db-export,data-export}.sh trên .178 (chạy thật: đang secondary -> từ chối, đúng). CHƯA thêm dòng
+  authorized_keys nào trên .178 (cần khoá công khai tạo trên home ở C-3b).
+Quay lại C-3a: `git -C ~/hgvm-yt revert <commit>` (db-sync.sh về bản cũ) + `rm ~/hgvm-ha/{db-export,data-export}.sh`.
+
+## C-3b – đề xuất (trên home, CHỜ DUYỆT)
+1. Home (vuminh, không sudo): tạo ~/.ssh/id_ed25519_dbsync178 + id_ed25519_datasync178 (không passphrase, chỉ dùng cho
+   forced command). Claude thêm trên .178 authorized_keys: command="/home/vuminh/hgvm-ha/{db,data}-export.sh",
+   from="192.168.88.242,192.168.88.243",restrict (home có 2 IP cùng mạng – nguồn có thể là .242 hoặc .243).
+2. Home: chép db-sync.sh, data-sync.sh, db-export.sh (bản mới, có kiểm brain), data-export.sh vào ~/hgvm-ha/.
+3. .178: tạo ~/.ssh/id_ed25519_datasync; home authorized_keys thêm 1 dòng command=data-export.sh,from=.178,restrict
+   (để .178 kéo data của home lúc handback C-6 và khi home là đầu não).
+4. Home crontab: */5 db-sync.sh rồi data-sync.sh -> tự BỎ QUA khi home là đầu não (như bây giờ); chỉ chạy sau handback.
+Kiểm: từ home chạy tay -> "máy này là ĐẦU NÃO – không kéo"; từ home ssh bằng khoá mới -> .178 từ chối (chưa brain).

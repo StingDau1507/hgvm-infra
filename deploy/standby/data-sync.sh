@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# CHẠY TRÊN MÁY DỰ PHÒNG (cron user vuminh, sau db-sync). Kéo các mục data/ (không DB, không cache ảnh) từ ĐẦU NÃO qua
+# khoá riêng (máy kia: data-export.sh = rrsync -ro + danh sách cho phép). KHÔNG chạy khi máy này giữ VIP / là đầu não.
+# KHÔNG --delete: chỉ thêm/cập nhật (máy kia hỏng/trống không thể xoá data máy này). FORCE=1 (handback): chờ khoá, lỗi = dừng.
+set -euo pipefail
+case "$(hostname)" in
+  vuminh-home) D_DATA=/opt/docker-stack/HGVM/Movie/data; D_SRC=192.168.88.178; D_KEY=$HOME/.ssh/id_ed25519_datasync178 ;;
+  *)           D_DATA=$HOME/hgvm-data; D_SRC=192.168.88.242; D_KEY=$HOME/.ssh/id_ed25519_datasync ;;
+esac
+DATA=${DATA:-$D_DATA}; SRC=${SRC:-$D_SRC}; KEY=${KEY:-$D_KEY}; VIP=192.168.88.244
+STATE=${STATE:-/run/hgvm-role/state.json}
+ITEMS=${ITEMS:-"subs import vi-detect tv-app yt-cookies.json dup_plan.json ltta_diff.json xpen240-sao-luu-uu-tien.txt"}
+RSYNC=${RSYNC:-rsync}
+exec 8>"$DATA/.data-sync.lock"
+if [ "${FORCE:-0}" = 1 ]; then flock -w 120 8 || { echo "$(date '+%F %T') FORCE: không lấy được khoá"; exit 1; }
+else flock -n 8 || { echo "$(date '+%F %T') data-sync đang chạy – bỏ qua"; exit 0; }; fi
+holds_vip() { ip -4 -br addr show | grep -qw "$VIP"; }
+is_brain() { grep -q '"role": *"brain"' "$STATE" 2>/dev/null; }
+if is_brain || { [ "${FORCE:-0}" != 1 ] && holds_vip; }; then
+  echo "$(date '+%F %T') máy này giữ VIP/là đầu não – không kéo data"; exit $([ "${FORCE:-0}" = 1 ] && echo 1 || echo 0)
+fi
+src=(); for i in $ITEMS; do src+=(":$i"); done
+src[0]="vuminh@$SRC${src[0]}"
+t0=$(date +%s)
+# --ignore-missing-args: mục chưa có ở đầu não (vd import/ trước lần đầu) không làm lỗi cả lượt
+"$RSYNC" -a --ignore-missing-args --exclude='*.tmp' --exclude='.*.tmp' --timeout=120 \
+  -e "ssh -T -i $KEY -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=10" "${src[@]}" "$DATA/"
+echo "$(date '+%F %T') data ok trong $(( $(date +%s) - t0 ))s"
