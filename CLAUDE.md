@@ -110,7 +110,11 @@ hoàn toàn. Chỉ sử dụng dữ liệu từ xpen240, local."
   Quan sát H-4 (đêm 04→05/12): chỉ 1 lần nas=False (05/12 07:26:49, smb_time "timed out" 5 s, tick sau đạt; .178
   không gặp) – vô hại: brain chỉ fenced khi mất CẢ NAS lẫn gateway ≥ 120 s. Múi giờ .178 = Asia/Ho_Chi_Minh (hgvm-role
   .178 còn in giờ UTC trong log tới lần restart sau). H-6 ĐÃ LÀM 05/12/2026: home brain, prio 50, lease gia hạn 30 s, .178 secondary, anomaly null,
-  .244 ở home. H-7 (keepalived theo vai trò home) hẹn tối 05/12. chrony: chưa cần.
+  .244 ở home. H-7 ĐÃ LÀM 05/12/2026 08:29: keepalived home theo vai trò
+  (track_file prio; "effective priority 100 -> 150"), .244 ở home, healthz qua VIP ok, không BACKUP/FAULT, .178 không đổi.
+  Quay lại: `sudo cp /etc/keepalived/keepalived.conf.bak-role-20261205-0829 /etc/keepalived/keepalived.conf && sudo
+  systemctl reload keepalived`. CHƯA thử bảo trì + dừng Caddy với cấu hình mới: làm lần tới khi cần restart Caddy/web.
+  GĐ A+B trên home XONG (H-8 chrony hoãn). chrony: chưa cần.
 - SMART hằng tuần: deploy/smart/ (timer Chủ nhật 08:00, mốc CRC 15) – ĐÃ CÀI 04/12/2026.
 - Mã web phim chép từ vuminh-home (/opt/docker-stack/HGVM/Movie, KHÔNG có git ở đó) về `src/` (git, commit đầu = bản chụp
   04/12/2026; không có data/ và .env*). App có nhiều luồng nền (scheduler quét/sao lưu/charts/cloud, importer, translate,
