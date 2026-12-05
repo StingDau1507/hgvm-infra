@@ -131,3 +131,5 @@ hgvm-tv còn HGVM_TV_MAIN=127.0.0.1 -> SAI; hgvm-gate còn 127.0.0.1 -> SAI. Ch�
 - Điều kiện bắt đầu C-6 (người dùng nới 05/12): không SAI, 0 người xem, CHỜ chỉ gồm tải YouTube + tải cloud pha copying
   (tự tải tồn đọng chạy liên tục ~20 việc/giờ, không bao giờ rảnh). Lệnh bước 1 tự kiểm status.json ngay trước khi dừng:
   đang nhập phim thì KHÔNG dừng.
+- [ ] Tản nhiệt home: sau khi dừng videtect (16:05) load ~1,8 mà CPU vẫn TB 75 °C (16:10–16:15, 21 mẫu, max 91, min 47 –
+  nhảy rất nhanh 47↔91 trong 15 s). Kiểm quạt CPU/bụi/keo tản nhiệt, cảm biến (`sensors`, BIOS fan curve).
