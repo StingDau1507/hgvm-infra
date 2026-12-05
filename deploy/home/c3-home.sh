@@ -231,7 +231,7 @@ PY
   # NX2 -> D-2/D-3 SẴN SÀNG (hôm nay home brain): hook TV + bộ chuyển tiếp đã cài, fwd chạy bảng BRAIN, gate cổng 80 đi qua
   # fwd (127.0.0.1:8093), hgvm-tv home vẫn chạy, web .178 mở .178:8090. Sau C-6 hook secondary tự đổi sang .178.
   TE=${C3_TV_ENV:-/etc/hgvm-role/tv.env}; LIB=${C3_LIB:-/usr/local/lib/hgvm-role}; HK=${C3_HOOKS:-/etc/hgvm-role/hooks}
-  FB=127.0.0.1:8093=127.0.0.1:8090; FS=0.0.0.0:8092=192.168.88.178:8092,127.0.0.1:8093=192.168.88.178:8090
+  FB=127.0.0.1:8093=127.0.0.1:8090; FS=http+0.0.0.0:8092=192.168.88.178:8092,127.0.0.1:8093=192.168.88.178:8090
   if grep -qx "HGVM_FWD_BRAIN=$FB" "$TE" 2>/dev/null && grep -qx "HGVM_FWD_SECONDARY=$FS" "$TE" && grep -q '^HGVM_TV_RUN=/opt/docker-stack/HGVM/Movie/tvsvc/run.sh$' "$TE"; then ok "D-2: $TE đúng mẫu (TV home + bảng chuyển tiếp)"; else no "D-2: $TE thiếu/sai (cài tv-home.env)"; fi
   lech=""; for p in "$LIB/role-tv.sh $PKG/role-tv.sh" "$LIB/fwd-run.sh $PKG/fwd-run.sh" "$LIB/hgvm-fwd.py $PKG/hgvm-fwd.py" "$LIB/hgvm-ctl.sh $PKG/hgvm-ctl.sh" \
                     "$HK/brain $PKG/hooks/brain" "$HK/secondary $PKG/hooks/secondary" "$HK/fenced $PKG/hooks/fenced"; do
