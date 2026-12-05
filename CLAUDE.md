@@ -130,6 +130,10 @@ hoàn toàn. Chỉ sử dụng dữ liệu từ xpen240, local."
   NetBird, websocket /relay /ws-proxy 101; nguồn ngoài -> nas 403. Quay lại: `git -C ~/hgvm-yt show 51d82c7:deploy/caddy-178/Caddyfile
   > ~/hgvm-yt/deploy/caddy-178/Caddyfile && docker exec caddy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile`
   (ghi bằng > để giữ inode – file bind-mount đơn). CHƯA kiểm được: hgvm-gate có dùng IP .178 thay IP khách không (XFF).
+  C-2 (bước 1,2,4,5) XONG 05/12/2026: compose .178 thêm /cloud/* (rclone ro .178, D1) + HGVM_CLOUD_AUTO/BACKLOG/
+  YT_TRANSPORT=api/WORKER_CHANNELS (chỉ tác dụng khi brain – đã xác minh trong mã), image mới, vẫn standby. Image cũ
+  hgvm-movie:178-pre-c2. Telegram token/chat đã có trong DB settings (ưu tiên hơn env) -> hgvm-brain.env không bắt buộc.
+  TRƯỚC C-6 PHẢI kiểm hgvm-gate dùng XFF hay IP kết nối (xem docs/gd-c-plan.md). C-3 chờ duyệt.
 - claude-tmux.service (05/12/2026, người dùng cài): /etc/systemd/system/claude-tmux.service ĐÃ enabled, CHƯA start – chạy
   từ lần khởi động sau: tmux phiên "claude" ở ~/hgvm-yt, `claude --continue || claude`, không bỏ qua xác nhận quyền.
   Dùng: `tmux attach -t claude`. Quay lại: sudo systemctl disable --now claude-tmux && sudo rm
