@@ -165,7 +165,14 @@ hoàn toàn. Chỉ sử dụng dữ liệu từ xpen240, local."
   (không đổi app; app -> .244:8092 + luật router IoT để GĐ D); D-3 = mở web .178 ra 192.168.88.178:8090 (chỉ .242/.243
   nếu dễ, không thì LAN). D-1a XONG (654cac9/b2e8d9a): image hgvm-tv:178 build từ kho (Dockerfile.tv), tv-run.sh,
   role-tv.sh (chỉ khi có /etc/hgvm-role/tv.env). D-1b XONG 12/12 (test-tv-d1.sh, cách ly). D-1c XONG 12:35 (hook TV trên
-  .178, sao lưu bak-d1c-20261205-123342; .178 lên brain -> tự chạy hgvm-tv :8092). Còn: D-1d (PAT NetBird mới), D-2/D-3.
+  .178, sao lưu bak-d1c-20261205-123342; .178 lên brain -> tự chạy hgvm-tv :8092). D-1d XONG (PAT tài khoản dịch vụ, /srv/yt/secrets/hgvm-tv.env).
+  Phương án A: tv-run.sh --add-host netbird -> TV_NETBIRD_IP (mặc định .242; checklist GĐ D docs/ha-plan.md 4b).
+  D-2/D-3 (05/12, thiết kế đã duyệt: gate -> hgvm-fwd trên home, KHÔNG trỏ cứng .178): hgvm-fwd (deploy/role/hgvm-fwd.py,
+  fwd-run.sh) đổi bảng theo vai trò trong role-tv.sh; home brain: 127.0.0.1:8093 -> web home; secondary: dừng TV home,
+  http+0.0.0.0:8092 -> .178:8092 (chế độ http: nối IP thật vào X-Forwarded-For, Connection: close – sửa lỗi khách qua .243
+  thành LAN/quản trị và giả XFF), 127.0.0.1:8093 -> .178:8090 (TCP thô, chỉ gate). Web .178 mở 192.168.88.178:8090 (LAN),
+  tin proxy .242/.243. P-1…P-5 XONG 05/12 (P-4 sao lưu home /usr/local/lib/hgvm-role/bak-d2-20261205-141921; P-5 hgvm-fwd
+  chạy 14:28, quay lại `bash /usr/local/lib/hgvm-role/fwd-run.sh stop`). CÒN: P-6 (c3-home.sh d3-gate, sát giờ C-6, giờ vắng), P-7 thử.
 - claude-tmux.service (05/12/2026, người dùng cài): /etc/systemd/system/claude-tmux.service ĐÃ enabled, CHƯA start – chạy
   từ lần khởi động sau: tmux phiên "claude" ở ~/hgvm-yt, `claude --continue || claude`, không bỏ qua xác nhận quyền.
   Dùng: `tmux attach -t claude`. Quay lại: sudo systemctl disable --now claude-tmux && sudo rm

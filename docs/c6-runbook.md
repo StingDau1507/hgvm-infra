@@ -101,3 +101,5 @@ hgvm-tv còn HGVM_TV_MAIN=127.0.0.1 -> SAI; hgvm-gate còn 127.0.0.1 -> SAI. Ch�
   "http+" cho 8092: nối IP thật vào CUỐI X-Forwarded-For, bỏ X-Real-IP/Forwarded, Connection: close, header lạ -> 400, hạn
   header 30 s. Thử thật với uvicorn web .178 (khách 172.17.x, nguồn fwd được tin): http+ giả XFF 192.168.88.5 -> lan=False;
   tcp thô -> lan=True (tái hiện lỗi); Range 206 khớp từng byte; 2 yêu cầu dồn -> chỉ 1 tới đích. 8093 (gate, 127.0.0.1) giữ TCP thô.
+- P-3 XONG 14:16:27 (gói c3-5e2e51d, sao lưu ~/hgvm-ha/c3.bak-p3-20261205-141627). P-4 XONG 14:19:21 (sao lưu bak-d2-20261205-141921,
+  không container nào tạo lại). P-5 XONG 14:28 (hgvm-fwd bảng brain, hgvm-tv giữ nguyên). precheck home 14:28: chỉ còn SAI D-3 gate (P-6).
