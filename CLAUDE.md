@@ -35,6 +35,10 @@ hoàn toàn. Chỉ sử dụng dữ liệu từ xpen240, local."
 - 05/12/2026: khi kiểm NX2 (docker inspect hgvm-tv trên home) Claude đã lỡ in ra phiên làm việc HGVM_NB_PAT (token NetBird
   của hgvm-tv) và HGVM_SECRET_KEY của hgvm-tv -> ĐỔI cả hai trong đợt dọn bảo mật. Từ nay chỉ đọc đúng biến cần (grep -m1 '^TÊN=').
 
+## Việc để sau – lỗi đã biết, CHƯA xử lý (ghi 05/12/2026)
+- Telegram 409: hgvm-tv (tvsvc, getUpdates khi có yêu cầu đường hầm chờ duyệt) và web home (polling) dùng CHUNG một bot
+  token -> hai bên tranh getUpdates (409 Conflict). Có từ trước GĐ C. Người dùng: ghi lại, chưa xử lý.
+
 ## Việc cần người dùng quyết (kế hoạch mục 4)
 1. Đăng nhập: ĐÃ QUYẾT 04/12/2026 – **dùng chung tài khoản HGVM**. Hướng lâu dài: có thể chuyển cả phần phim sang hệ này.
    Website ưu tiên chạy ở .242 hoặc .243; máy Ubuntu đó tắt thì chạy ở .178 (dự phòng) → .178 phải đăng nhập được
@@ -156,6 +160,11 @@ hoàn toàn. Chỉ sử dụng dữ liệu từ xpen240, local."
   handback (trên .178 nó sẽ chuyển quyền thật). Còn lại trước C-6: bảng trong docs/gd-c-plan.md (C-4, C-5, kiểm worker API).
   C-4/C-5a/C-5b ĐÃ DUYỆT 05/12 (C-5b chỉ chuẩn bị): c3-home.sh takeover|token, runner-worker.conf, worker_api revoke (src
   ebbdfd1), worker API qua Caddy .178 thử 8/8. Kịch bản C-6: docs/c6-runbook.md (giờ do người dùng hẹn).
+  NX1 (home gọi tên miền ra IP WAN, hairpin treo) -> HGVM_BRAIN_CONNECT=VIP trong drop-in; NX2 (hgvm-tv/gate home ghi DB
+  home) CHẶN C-6 -> D-1…D-3 trước. Quyết định 05/12: D-2 = bộ chuyển tiếp .243:8092 -> .178:8092 trên home trong C-6
+  (không đổi app; app -> .244:8092 + luật router IoT để GĐ D); D-3 = mở web .178 ra 192.168.88.178:8090 (chỉ .242/.243
+  nếu dễ, không thì LAN). D-1a XONG (654cac9/b2e8d9a): image hgvm-tv:178 build từ kho (Dockerfile.tv), tv-run.sh,
+  role-tv.sh (chỉ khi có /etc/hgvm-role/tv.env). D-1b (thử bản sao DB) đã duyệt, chờ lệnh; D-1c/D-1d (PAT mới) chờ duyệt.
 - claude-tmux.service (05/12/2026, người dùng cài): /etc/systemd/system/claude-tmux.service ĐÃ enabled, CHƯA start – chạy
   từ lần khởi động sau: tmux phiên "claude" ở ~/hgvm-yt, `claude --continue || claude`, không bỏ qua xác nhận quyền.
   Dùng: `tmux attach -t claude`. Quay lại: sudo systemctl disable --now claude-tmux && sudo rm
