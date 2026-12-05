@@ -6,7 +6,7 @@
 # mục đó, theo số bản, CHỈ sau khi bản mới ĐẠT. NAS hỏng -> giữ cục bộ $LOCAL (24 bản) + cảnh báo.
 # Mỗi Chủ nhật lần đầu: thử khôi phục bản weekly mới nhất (gunzip + integrity + đếm titles).
 # Cảnh báo Telegram (bot trong DB settings, token KHÔNG in) khi lỗi, hoặc khi bản hourly mới nhất trên NAS > STALE_H giờ.
-# Trạng thái: $STATUS (1 dòng). Biến thử: SRC OUT LOCAL TMPD STATE STATUS FORCE_BRAIN=1 NO_ALERT=1 NOW_H NOW_DOW TODAY NAS_FS_CHECK=0 STALE_H.
+# Trạng thái: $STATUS (1 dòng). Biến thử: SRC OUT LOCAL TMPD STATE STATUS FORCE_BRAIN=1 NO_ALERT=1 NOW_H NOW_DOW TODAY NAS_FS_CHECK=0 STALE_H LOG.
 set -uo pipefail
 SRC=${SRC:-}; OUT=${OUT:-/mnt/xpen240-backup/db-snapshots}; STATE=${STATE:-/run/hgvm-role/state.json}
 H=$(hostname -s)
@@ -15,6 +15,15 @@ case "$H" in vuminh-youtube) SRC=${SRC:-/home/vuminh/hgvm-data/hgvm.db}; LOCAL=$
 STATUS=${STATUS:-$(dirname "$LOCAL")/db-backup.status}
 KEEP_H=${KEEP_H:-48}; KEEP_D=${KEEP_D:-30}; KEEP_W=${KEEP_W:-12}; KEEP_L=${KEEP_L:-24}; STALE_H=${STALE_H:-3}
 NOW_H=${NOW_H:-$(date +%H)}; NOW_DOW=${NOW_DOW:-$(date +%u)}
+# nhật ký: tự ghi + tự cắt (không cần logrotate/sudo): > 512 KB thì giữ 2000 dòng cuối. LOG=- -> in ra màn hình.
+LOG=${LOG:-$(dirname "$LOCAL")/db-backup.log}
+if [ "$LOG" != - ]; then
+  mkdir -p "$(dirname "$LOG")"
+  if [ "$(stat -c %s "$LOG" 2>/dev/null || echo 0)" -gt 524288 ]; then tail -n 2000 "$LOG" > "$LOG.tmp" && mv "$LOG.tmp" "$LOG"; fi
+  exec >>"$LOG" 2>&1
+fi
+# toàn bộ lượt chạy ưu tiên thấp (CPU + đĩa), không phụ thuộc dòng cron
+renice -n 10 -p $$ >/dev/null 2>&1 || true; ionice -c3 -p $$ >/dev/null 2>&1 || true
 log() { echo "$(date '+%F %T') $*"; }
 alert() {   # $1 = nội dung; token/chat đọc từ DB settings, không in
   log "CẢNH BÁO: $1"; [ "${NO_ALERT:-0}" = 1 ] && return 0
@@ -44,18 +53,18 @@ if [ "${FORCE_BRAIN:-0}" != 1 ]; then
     log "vai trò '${role:-?}' – không phải brain, chỉ canh (bản mới nhất cách $(( age / 60 )) phút)"; exit 0
   fi
 fi
-exec 9>"$TMPD/.db-backup.lock" 2>/dev/null || { mkdir -p "$TMPD"; exec 9>"$TMPD/.db-backup.lock"; }
+mkdir -p "$TMPD"; exec 9>"$TMPD/.db-backup.lock"
 flock -n 9 || { log "lượt trước còn chạy – bỏ qua"; exit 0; }
 
 # 2. chụp + kiểm cục bộ
 T=$(date +%Y%m%d-%H%M%S); N="hgvm-$T-$H.db"; F="$TMPD/$N"
 trap 'rm -f "$F" "$F.gz" "$F-wal" "$F-shm"' EXIT
 t0=$(date +%s)
-if ! nice -n 10 ionice -c3 sqlite3 -readonly "$SRC" ".timeout 15000" ".backup '$F'"; then alert "LỖI .backup"; status "LỖI backup"; exit 1; fi
+if ! sqlite3 -readonly "$SRC" ".timeout 15000" ".backup '$F'"; then alert "LỖI .backup"; status "LỖI backup"; exit 1; fi
 sqlite3 "$F" 'PRAGMA journal_mode=DELETE;' >/dev/null
 chk=$(sqlite3 -readonly "$F" 'PRAGMA integrity_check;' | head -1)
 [ "$chk" = ok ] || { alert "LỖI integrity_check bản sao: $chk"; status "LỖI integrity"; exit 1; }
-nice -n 10 gzip -1 "$F"; sha=$(sha256sum < "$F.gz" | cut -c1-64)
+gzip -1 "$F"; sha=$(sha256sum < "$F.gz" | cut -c1-64)
 
 # 3. lên NAS (hourly) – lỗi thì giữ cục bộ
 put() {   # $1 = thư mục đích; chép .part, so sha, đổi tên
