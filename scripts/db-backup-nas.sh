@@ -6,7 +6,7 @@
 # mục đó, theo số bản, CHỈ sau khi bản mới ĐẠT. NAS hỏng -> giữ cục bộ $LOCAL (24 bản) + cảnh báo.
 # Mỗi Chủ nhật lần đầu: thử khôi phục bản weekly mới nhất (gunzip + integrity + đếm titles).
 # Cảnh báo Telegram (bot trong DB settings, token KHÔNG in) khi lỗi, hoặc khi bản hourly mới nhất trên NAS > STALE_H giờ.
-# Trạng thái: $STATUS (1 dòng). Biến thử: SRC OUT LOCAL TMPD STATE STATUS FORCE_BRAIN=1 NO_ALERT=1 NOW_H NOW_DOW TODAY NAS_FS_CHECK=0 STALE_H LOG.
+# Trạng thái: $STATUS (1 dòng). Biến thử: SRC OUT LOCAL TMPD STATE STATUS FORCE_BRAIN=1 NO_ALERT=1 NOW_H NOW_DOW TODAY NAS_FS_CHECK=0 STALE_H LOG TEST_ALERT=1.
 set -uo pipefail
 SRC=${SRC:-}; OUT=${OUT:-/mnt/xpen240-backup/db-snapshots}; STATE=${STATE:-/run/hgvm-role/state.json}
 H=$(hostname -s)
@@ -39,6 +39,8 @@ P
 }
 status() { echo "$(date '+%F %T') $*" > "$STATUS.tmp" && mv "$STATUS.tmp" "$STATUS"; }
 
+# thử cảnh báo (lúc cài): TEST_ALERT=1 -> gửi 1 tin Telegram rồi thoát, không sao lưu
+if [ "${TEST_ALERT:-0}" = 1 ]; then alert "tin THỬ lúc cài – sao lưu DB lên NAS mỗi giờ (phút 17)"; log "đã gửi tin thử"; exit 0; fi
 # 1. chỉ khi brain
 if [ "${FORCE_BRAIN:-0}" != 1 ]; then
   role=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("role",""))' "$STATE" 2>/dev/null || true)
