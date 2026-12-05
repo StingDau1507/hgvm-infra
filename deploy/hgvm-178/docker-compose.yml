@@ -18,6 +18,13 @@ services:
       HGVM_ROOTS: xpen240=/media/xpen240,xpen250=/media/xpen250
       HGVM_HOST_ROOTS: xpen240=/mnt/xpen240,xpen250=/mnt/xpen250
       HGVM_MOVIE_DIRS: xpen240:Movies,xpen240:Media
+      # GĐ C (C-2): như home. Chỉ có tác dụng khi là ĐẦU NÃO: ở dự phòng (HGVM_STANDBY=1) scheduler không chạy (không
+      # tự tìm nguồn/tự tải), StandbyGuard chặn mọi POST /api/admin|worker, ensure_channels bỏ qua.
+      HGVM_CLOUD_AUTO: "1"
+      HGVM_BACKLOG_GB_DAY: "0"
+      HGVM_BACKLOG_ACTIVE: "2"
+      HGVM_YT_TRANSPORT: api                  # YouTube qua hàng đợi worker (runner home --yt-api)
+      HGVM_WORKER_CHANNELS: "fetch,yt-admin,subs,import"
       HGVM_VAAPI_DEVICE: /dev/dri/renderD128  # Intel UHD 630
       HGVM_MAX_TRANSCODES: "3"                # UHD 630 yếu hơn vuminh-home (6)
       HGVM_TRANSLATE_URL: ""                  # không có Ollama trên .178
@@ -29,6 +36,12 @@ services:
     volumes:
       - { type: bind, source: /mnt/xpen240, target: /media/xpen240, read_only: true, bind: { propagation: rslave } }
       - { type: bind, source: /mnt/xpen250, target: /media/xpen250, read_only: true, bind: { propagation: rslave } }
+      # Nguồn cloud (rclone ro trên .178, D1 05/12/2026) – cùng đường dẫn như home
+      - { type: bind, source: /home/vuminh/workspace/mnt/TV1K, target: /cloud/TV1K, read_only: true, bind: { propagation: rslave } }
+      - { type: bind, source: /home/vuminh/workspace/mnt/TV1K1, target: /cloud/TV1K1, read_only: true, bind: { propagation: rslave } }
+      - { type: bind, source: /home/vuminh/workspace/mnt/LTTA_2024, target: /cloud/LTTA_2024, read_only: true, bind: { propagation: rslave } }
+      - { type: bind, source: /home/vuminh/workspace/mnt/LTTA_Meback, target: /cloud/LTTA_Meback, read_only: true, bind: { propagation: rslave } }
+      - { type: bind, source: /home/vuminh/workspace/mnt/LTTA_New, target: /cloud/LTTA_New, read_only: true, bind: { propagation: rslave } }
       - /home/vuminh/hgvm-data:/data
     ports:
       - "127.0.0.1:8090:8000"

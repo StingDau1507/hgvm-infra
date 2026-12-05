@@ -1,6 +1,8 @@
 # GĐ C – chuyển đầu não sang .178 (có đường quay lại) – ĐÃ DUYỆT 05/12/2026, làm TỪNG BƯỚC
 
-ĐÃ LÀM: C-0 (src 25a6928), C-1 (05/12). Tiếp: C-2 chờ duyệt.
+ĐÃ LÀM: C-0 (src 25a6928), C-1, C-2 bước 1/2/4/5 (05/12). Tiếp: C-3 chờ duyệt.
+PHẢI XONG TRƯỚC C-6: kiểm hgvm-gate (51000) lấy IP khách từ X-Forwarded-For hay từ IP kết nối (.178 chuyển tiếp ->
+gate thấy 192.168.88.178). Nếu theo IP kết nối thì gate coi mọi khách là trong LAN -> phải sửa (gate tin XFF từ .178).
 
 Lập 05/12/2026. Theo docs/ha-plan.md mục 3 (C) + mục 8. KHÔNG gồm GĐ D (NetBird/hgvm-tv/gate vẫn ở home), E, F.
 Mỗi thay đổi trên vuminh-home: hỏi riêng. sudo: người dùng tự gõ.
@@ -46,7 +48,7 @@ D3 duyệt ở C-5; D4 tối cuối tuần, hẹn sau.
 - D3 Duyệt tạo token worker trong DB thật (C-5).
 - D4 Giờ làm C-6.
 
-## C-2 – chi tiết (CHỜ DUYỆT; chưa sửa deploy/hgvm-178/docker-compose.yml vì hook vai trò chạy compose up từ file này)
+## C-2 – ĐÃ LÀM 05/12/2026 bước 1,2,4,5 (bước 3 Telegram: token đã có trong DB settings – xem dưới) (trước đây: chưa sửa deploy/hgvm-178/docker-compose.yml vì hook vai trò chạy compose up từ file này)
 D1 XONG 05/12/2026 (người dùng): .178 mount rclone ro 5 nguồn cùng đường dẫn home – /home/vuminh/workspace/mnt/{TV1K,TV1K1,
 LTTA_New,LTTA_2024,LTTA_Meback} (rclone-tv1k|tv1k1|ltta|ltta2024|lttameback, cache /srv/yt/rclone-cache). Đã kiểm: fuse.rclone
 ro, số mục gốc khớp home (1/2/207/9/2).
@@ -60,3 +62,14 @@ Sửa compose .178 (khi duyệt):
 Rồi build image hgvm-movie:178 từ src (có C-0) và up -d: web .178 vẫn STANDBY (không ai xem qua .178 khi VIP ở home).
 Kiểm: healthz standby, trong container `ls /cloud/TV1K1` thấy dữ liệu, cloud.mounted() True, worker API 503 (standby).
 Quay lại: git checkout compose cũ + `docker tag` image cũ (tag hgvm-movie:178-pre-c2 trước khi build) + up -d.
+
+C-2 KẾT QUẢ (05/12/2026): image cũ tag hgvm-movie:178-pre-c2 (95ade0363621); mới 78beec4a1348. healthz standby:true;
+container: 6 biến đúng, /cloud/* thấy dữ liệu (1/2/9/2/207), ghi -> Read-only; cloud.mounted() True cả 5; POST worker
+hello/claim + admin -> 503; DB .178 không có việc channel:*/yt.fetch; không có getUpdates. VIP vẫn ở home; .178 secondary.
+Xác nhận trong mã (điều kiện duyệt): HGVM_CLOUD_AUTO chỉ dùng trong _resolve_group/upgrade_step/lowres_step <- resolve_pending
+<- cloud.maybe_refresh <- scheduler, mà scheduler KHÔNG chạy khi standby (main.py); POST /api/admin|worker bị StandbyGuard
+503; ensure_channels return khi standby; notify.creds() trả None khi standby -> không gửi, không getUpdates.
+Telegram: token + chat nằm trong DB settings (telegram_token/telegram_chat – ưu tiên hơn env) -> đầu não nào cũng dùng
+được, không cần hgvm-brain.env. Chỉ máy KHÔNG standby mới poll -> handback: home đóng băng (standby) trước, .178 lên sau.
+Quay lại C-2: `git -C ~/hgvm-yt checkout 834a4a1 -- deploy/hgvm-178/docker-compose.yml && docker tag hgvm-movie:178-pre-c2
+hgvm-movie:178 && HGVM_STANDBY=1 HGVM_SCHEDULER=0 docker compose -f ~/hgvm-yt/deploy/hgvm-178/docker-compose.yml up -d hgvm-movie`.
