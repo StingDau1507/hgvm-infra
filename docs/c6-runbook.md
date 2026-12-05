@@ -122,3 +122,12 @@ hgvm-tv còn HGVM_TV_MAIN=127.0.0.1 -> SAI; hgvm-gate còn 127.0.0.1 -> SAI. Ch�
   (đọc DB đầu não, CPU i5-8500 yếu hơn -> threads thấp/chạy đêm) hoặc (c) chạy như việc worker qua API (kết quả gửi về đầu não).
 - [ ] Giới hạn runner worker home (đề xuất 05/12, chưa làm): drop-in Nice=10, IOSchedulingClass=best-effort 7, CPUWeight=50,
   CPUQuota=800%; giữ 2 khe YouTube (.211/.213). QUYẾT 05/12: để lúc người dùng về nhà; cài cùng bước 4 nếu người dùng có mặt.
+
+## Dừng runner ở bước 1 – đã xác minh graceful (05/12/2026)
+- systemd home: KillMode=mixed, KillSignal=SIGTERM, TimeoutStopSec=1h (sau 1 giờ mới SIGKILL), Restart=always.
+- import_runner.loop (cả bản đang chạy trong bộ nhớ 0b390adc/8cbd86e lẫn bản mới): SIGTERM -> thoát vòng sau lượt hiện tại;
+  yt-dlp terminate (lần sau tải tiếp phần dở); rclone terminate + wait (file dở chép lại); script nhập phim nhận SIGINT ->
+  "dừng an toàn sau phim hiện tại" + wait -> không bị giết giữa chừng (trừ khi quá 1 giờ).
+- Điều kiện bắt đầu C-6 (người dùng nới 05/12): không SAI, 0 người xem, CHỜ chỉ gồm tải YouTube + tải cloud pha copying
+  (tự tải tồn đọng chạy liên tục ~20 việc/giờ, không bao giờ rảnh). Lệnh bước 1 tự kiểm status.json ngay trước khi dừng:
+  đang nhập phim thì KHÔNG dừng.
