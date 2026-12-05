@@ -161,6 +161,13 @@ Còn thiếu (chưa sửa, chờ duyệt):
 - [ ] HIỆU NĂNG TRANSCODE: app giải mã bằng CPU rồi hwupload, chỉ mã hoá VAAPI. Thử VP9 1080p: giải mã CPU 2,3 s tới đoạn
   đầu, 13 s CPU/30 s video; giải mã VAAPI 1,0–1,3 s, ~1 s CPU. Đề xuất -hwaccel vaapi (trừ HDR tone-map/AV1) – chưa vá.
 - [ ] App ĐT: "Tiết kiệm dữ liệu 4G" (mặc định BẬT) gửi maxh=720 khi 4G -> karaoke 1080p bị transcode thay vì remux.
-- [ ] Log uvicorn (web + hgvm-tv) chỉ thấy IP proxy (172.18.0.3 / .243); app vẫn ghi IP thật vào DB. --proxy-headers đổi
-  request.client cho toàn app -> phải thử với security.client_ip trước; ưu tiên ghi IP thật trong log ứng dụng.
+- [x] Log uvicorn chỉ thấy IP proxy: QUYẾT 05/12 – KHÔNG bật --proxy-headers; ghi IP thật vào log app = ưu tiên thấp.
 - [ ] Web .178 chậm 1–2 s mỗi ~60 s (scheduler) – bản vá prewarm src 179f1b8 chưa cài.
+
+### Sau thử ở nhà – việc đã làm/chuẩn bị (05/12/2026 tối)
+- Poster: ĐÃ kéo bù 1 lần (rsync --ignore-existing, không --delete) home -> .178 ~/hgvm-data/cache/images: 1.558 thư mục,
+  10.162 file, 534 MB; .178 nay 22.009 thư mục; 15/15 ảnh từng 404 có lại. Đồng bộ định kỳ: nhánh img-sync (5109fb9,
+  43 test, CHƯA cài – cron .178 chạy thẳng file kho nên KHÔNG gộp vào main trước khi duyệt).
+- Gói stream (src 19d8e2f, gồm prewarm 179f1b8): giải mã VAAPI + đường lùi CPU, phát gốc khi bitrate ≤ 3000 kb/s.
+  Image thử hgvm-movie:178-hw / hgvm-tv:178-hw – CHƯA triển khai. Đo: VP9 1080p 1,9 -> 1,2 s, VP9 720p 1,85 -> 0,9 s,
+  HEVC10 2,1 -> 1,0 s, karaoke ĐT 4G transcode -> remux 0,14 s; AV1 giữ CPU; đường lùi thật (ép AV1) chạy lại CPU +3,3 s.
