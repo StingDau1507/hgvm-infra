@@ -6,7 +6,7 @@ set -euo pipefail
 R=/home/vuminh/hgvm-yt; L=/usr/local/lib/hgvm-role
 install -d -m 0755 $L /etc/hgvm-role/hooks
 install -m 0644 $R/src/tools/hgvm_role.py $R/src/tools/smb_time.py $L/
-install -m 0755 $R/deploy/role/role-web.sh $R/deploy/role/hgvm-ctl.sh $R/deploy/role/hgvm-handback.sh $L/
+install -m 0755 $R/deploy/role/role-web.sh $R/deploy/role/role-tv.sh $R/deploy/role/hgvm-ctl.sh $R/deploy/role/hgvm-handback.sh $L/
 install -m 0755 $R/deploy/role/hooks/brain $R/deploy/role/hooks/secondary $R/deploy/role/hooks/fenced /etc/hgvm-role/hooks/
 install -m 0644 $R/deploy/role/hgvm-role-178.json /etc/hgvm-role.json
 install -m 0644 $R/deploy/role/hgvm-role.tmpfiles /etc/tmpfiles.d/hgvm-role.conf

@@ -1,0 +1,9 @@
+# Image RIÊNG cho dịch vụ TV (hgvm-tv) trên .178 – build từ kho, không cần image nào của home.
+# = image web .178 (hgvm-movie:178, build từ ~/hgvm-yt/src) + mã tvsvc/ chép vào image (home thì gắn tvsvc/ từ host).
+# Build: bash ~/hgvm-yt/deploy/hgvm-178/build-tv-image.sh
+ARG BASE=hgvm-movie:178
+FROM ${BASE}
+COPY tvsvc/ /app/tvsvc/
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+    CMD python3 -c "import urllib.request,os,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:%s/healthz' % os.environ.get('HGVM_TV_PORT','8092'), timeout=4).status==200 else 1)"
+CMD ["sh", "-c", "exec uvicorn tvsvc.server:app --host ${HGVM_TV_BIND:-0.0.0.0} --port ${HGVM_TV_PORT:-8092} --workers 1 --no-server-header"]

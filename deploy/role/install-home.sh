@@ -21,7 +21,7 @@ webcheck)
 observe)
   install -d -m 0755 $L /etc/hgvm-role/hooks
   install -m 0644 "$S/hgvm_role.py" "$S/smb_time.py" $L/
-  install -m 0755 "$S/role-web.sh" "$S/hgvm-ctl.sh" $L/
+  install -m 0755 "$S/role-web.sh" "$S/role-tv.sh" "$S/hgvm-ctl.sh" $L/
   install -m 0755 "$S/hooks/brain" "$S/hooks/secondary" "$S/hooks/fenced" /etc/hgvm-role/hooks/
   echo 'HGVM_COMPOSE=/opt/docker-stack/HGVM/Movie/docker-compose.yml' > /etc/hgvm-role/web.env
   install -m 0644 "$S/hgvm-role-home.json" /etc/hgvm-role.json

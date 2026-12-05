@@ -1,3 +1,5 @@
 #!/bin/sh
 # hgvm-role gọi: $0 <vai_cũ> <vai_mới>
-exec /usr/local/lib/hgvm-role/role-web.sh brain
+/usr/local/lib/hgvm-role/role-web.sh brain; rc=$?
+/usr/local/lib/hgvm-role/role-tv.sh brain || echo "tv: lỗi khi bật (web vẫn theo vai trò)"
+exit $rc

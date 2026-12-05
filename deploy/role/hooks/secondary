@@ -1,3 +1,4 @@
 #!/bin/sh
 # hgvm-role gọi: $0 <vai_cũ> <vai_mới>
+/usr/local/lib/hgvm-role/role-tv.sh secondary || true      # dừng TV TRƯỚC (thôi ghi DB) rồi mới chuyển web
 exec /usr/local/lib/hgvm-role/role-web.sh secondary
