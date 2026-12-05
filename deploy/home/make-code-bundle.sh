@@ -2,7 +2,7 @@
 # CHẠY TRÊN .178: gói các file mã đổi từ bản chụp (750575e) tới HEAD + bảng sha256 của bản chụp (để home tự kiểm
 # không lệch) -> ~/hgvm-yt/deploy/home/out/code-<commit>.tgz. Không gồm tests, __pycache__, dữ liệu, .env.
 set -euo pipefail
-S=/home/vuminh/hgvm-yt/src; O=/home/vuminh/hgvm-yt/deploy/home/out; BASE=750575e
+S=/home/vuminh/hgvm-yt/src; O=/home/vuminh/hgvm-yt/deploy/home/out; BASE=${BASE:-750575e}   # bản đang chạy trên home (sau H-3: a71652f)
 cd "$S"; [ -z "$(git status --porcelain)" ] || { echo "src có thay đổi chưa commit – commit trước"; exit 1; }
 H=$(git rev-parse --short HEAD); T=$(mktemp -d); mkdir -p "$O"
 git diff --name-only --diff-filter=AM $BASE HEAD | grep -Ev '^tests/|__pycache__|\.pyc$|^\.gitignore$' > "$T/files.txt"

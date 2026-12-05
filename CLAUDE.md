@@ -152,6 +152,8 @@ hoàn toàn. Chỉ sử dụng dữ liệu từ xpen240, local."
   `2-59/5 ionice -c3 nice -n 10 data-sync.sh` (bỏ *.log, bwlimit 10 MB/s, không --delete; sao lưu ~/hgvm-ha/crontab.bak-20261205-102145).
   C-3c XONG: hgvm-handback.sh 0612fb22 cài trên home (10:38, mới) và .178 (10:43, bản cũ .bak-20261205-104313). KHÔNG chạy thử
   handback (trên .178 nó sẽ chuyển quyền thật). Còn lại trước C-6: bảng trong docs/gd-c-plan.md (C-4, C-5, kiểm worker API).
+  C-4/C-5a/C-5b ĐÃ DUYỆT 05/12 (C-5b chỉ chuẩn bị): c3-home.sh takeover|token, runner-worker.conf, worker_api revoke (src
+  ebbdfd1), worker API qua Caddy .178 thử 8/8. Kịch bản C-6: docs/c6-runbook.md (giờ do người dùng hẹn).
 - claude-tmux.service (05/12/2026, người dùng cài): /etc/systemd/system/claude-tmux.service ĐÃ enabled, CHƯA start – chạy
   từ lần khởi động sau: tmux phiên "claude" ở ~/hgvm-yt, `claude --continue || claude`, không bỏ qua xác nhận quyền.
   Dùng: `tmux attach -t claude`. Quay lại: sudo systemctl disable --now claude-tmux && sudo rm

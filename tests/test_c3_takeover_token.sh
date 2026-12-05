@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+# Test c3-home.sh takeover off|on (C-4/C-7) và token (C-5a) – không đụng máy thật: docker/systemctl/curl giả, thư mục tạm.
+set -uo pipefail
+S=$(cd "$(dirname "$0")/.." && pwd)/deploy/home/c3-home.sh
+T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
+pass=0; fail=0
+chk() { if eval "$2"; then echo "  ĐẠT: $1"; pass=$((pass+1)); else echo "  HỎNG: $1"; fail=$((fail+1)); fi; }
+mkdir -p "$T/bin"
+# systemctl giả: restart -> ghi state.json mới (role theo $NEWROLE), đếm lần gọi
+cat > "$T/bin/systemctl" <<'X'
+#!/bin/sh
+echo "$*" >> "$T_LOG"
+python3 -c "import json,time,sys; json.dump({'role':sys.argv[2],'me':'home','at':time.time(),'lease_anomaly':None},open(sys.argv[1],'w'))" "$C3_RUN/state.json" "${NEWROLE:-brain}"
+X
+# docker giả: inspect -> id + StartedAt (đổi nếu RECREATE=1 sau restart); exec -> giả DB worker
+cat > "$T/bin/docker" <<'X'
+#!/bin/sh
+case "$1" in
+  inspect) if [ "${RECREATE:-0}" = 1 ] && grep -q restart "$T_LOG" 2>/dev/null; then echo "id2 2026-12-05T11:00:00Z"; else echo "id1 2026-12-05T08:00:00Z"; fi ;;
+  exec) shift 2; case "$*" in
+      *"-m app.worker_api create home"*) echo "$*" >> "$T_LOG"; [ "${TOKFAIL:-0}" = 1 ] && exit 1; echo "hw_ABCDEFGHIJKLMNOPQRSTUVWXYZabcdef0123456789" ;;
+      *"COUNT(*)"*) echo "${HAVE:-0}" ;;
+      *"SELECT name,enabled"*) echo "DB: ('home', 1, 1796433500)" ;;
+      *) exit 9 ;; esac ;;
+esac
+X
+cat > "$T/bin/curl" <<'X'
+#!/bin/sh
+echo "${HZ:-{\"ok\":true,\"sessions\":0,\"scan\":true}}"
+X
+chmod +x "$T/bin/"*
+setup() {  # $1 prio ; $2 role
+  rm -rf "$T/run" "$T/etc" "$T/ha"; mkdir -p "$T/run" "$T/etc" "$T/ha"; : > "$T/log"
+  echo "$1" > "$T/run/prio"
+  echo "{\"role\": \"$2\", \"me\": \"home\", \"at\": 1, \"lease_anomaly\": null}" > "$T/run/state.json"
+  echo '{"me": "home", "peer_ip": "192.168.88.178", "auto_takeover": true, "run_dir": "/run/hgvm-role"}' > "$T/etc/role.json"
+  chmod 644 "$T/etc/role.json"
+}
+run() {  # $@ lệnh con
+  env C3_HOST="$(hostname)" T_LOG="$T/log" C3_RUN="$T/run" C3_ROLE_JSON="$T/etc/role.json" C3_HA="$T/ha" C3_DOCKER="$T/bin/docker" \
+    C3_SYSTEMCTL="$T/bin/systemctl" C3_CURL="$T/bin/curl" C3_SETTLE=0 C3_WAIT=5 C3_ROOT_OK="${ROOT:-1}" \
+    bash "$S" "$@" > "$T/out" 2>&1; echo $?
+}
+J() { python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['auto_takeover'])" "$T/etc/role.json"; }
+
+echo "A. takeover off – bình thường"
+setup 50 brain; rc=$(run takeover off)
+chk "exit 0, ĐẠT" '[ "$rc" = 0 ] && grep -q "KẾT QUẢ takeover off: ĐẠT" "$T/out"'
+chk "auto_takeover = False, giữ khoá khác" '[ "$(J)" = False ] && grep -q "peer_ip" "$T/etc/role.json"'
+chk "sao lưu có giờ = bản cũ (true)" 'ls "$T"/etc/role.json.bak-role-2* >/dev/null && grep -q "\"auto_takeover\": true" "$T"/etc/role.json.bak-role-2*'
+chk "quyền file giữ 644" '[ "$(stat -c %a "$T/etc/role.json")" = 644 ]'
+chk "restart đúng 1 lần" '[ "$(grep -c "restart hgvm-role" "$T/log")" = 1 ]'
+chk "báo container KHÔNG bị tạo lại + lệnh quay lại" 'grep -q "KHÔNG bị tạo lại" "$T/out" && grep -q "Quay lại: sudo cp -p .*bak-role-" "$T/out"'
+echo "B. takeover on (C-7) – đặt lại true"
+rc=$(run takeover on); chk "exit 0, auto_takeover = True" '[ "$rc" = 0 ] && [ "$(J)" = True ]'
+echo "C. home không phải brain/prio 50 -> DỪNG, không đổi file, không restart"
+setup 0 secondary; rc=$(run takeover off)
+chk "exit 1, file nguyên, không restart, không sao lưu" '[ "$rc" = 1 ] && [ "$(J)" = True ] && [ ! -s "$T/log" ] && ! ls "$T"/etc/*.bak-* 2>/dev/null'
+echo "D. không sudo -> từ chối"
+setup 50 brain; rc=$(ROOT=0 run takeover off); chk "exit 1, file nguyên" '[ "$rc" = 1 ] && [ "$(J)" = True ]'
+echo "E. đối số sai -> từ chối"
+rc=$(run takeover maybe); chk "exit 1" '[ "$rc" = 1 ] && [ "$(J)" = True ]'
+echo "F. container bị tạo lại -> báo SAI (exit 1)"
+setup 50 brain; rc=$(RECREATE=1 run takeover off); chk "exit 1 + CẢNH BÁO" '[ "$rc" = 1 ] && grep -q "CẢNH BÁO: container" "$T/out"'
+echo "G. healthz standby -> SAI"
+setup 50 brain; rc=$(HZ='{"ok":true,"standby":true}' run takeover off); chk "exit 1" '[ "$rc" = 1 ]'
+echo "H. sau restart không về brain -> exit 2 kèm lệnh quay lại"
+setup 50 brain; rc=$(NEWROLE=secondary run takeover off); chk "exit 2 + quay lại" '[ "$rc" = 2 ] && grep -q "quay lại: cp -p" "$T/out"'
+echo "I. JSON hỏng -> dừng, không restart, file nguyên"
+setup 50 brain; echo '{hỏng' > "$T/etc/role.json"; rc=$(run takeover off)
+chk "exit≠0, không restart, file vẫn như cũ" '[ "$rc" != 0 ] && ! grep -q restart "$T/log" && grep -q "{hỏng" "$T/etc/role.json"'
+
+echo "K. token – bình thường"
+setup 50 brain; rc=$(ROOT=0 run token)
+chk "exit 0, file 600" '[ "$rc" = 0 ] && [ "$(stat -c %a "$T/ha/worker.env")" = 600 ]'
+chk "file có đúng 1 dòng HGVM_WORKER_TOKEN=hw_…" '[ "$(wc -l < "$T/ha/worker.env")" = 1 ] && grep -q "^HGVM_WORKER_TOKEN=hw_ABCDEF" "$T/ha/worker.env"'
+chk "token KHÔNG xuất hiện trong output" '! grep -q "hw_ABCDEF" "$T/out"'
+chk "in lệnh thu hồi (trước và sau C-6)" 'grep -q "Thu hồi NGAY" "$T/out" && grep -q "worker_api revoke home" "$T/out"'
+echo "L. chạy lại khi đã có file -> không tạo token mới"
+: > "$T/log"; rc=$(ROOT=0 run token); chk "exit 1, không gọi create" '[ "$rc" = 1 ] && ! grep -q create "$T/log"'
+echo "M. DB đã có worker home -> dừng"
+setup 50 brain; rc=$(ROOT=0 HAVE=1 run token); chk "exit 1, không file, không create" '[ "$rc" = 1 ] && [ ! -e "$T/ha/worker.env" ] && ! grep -q create "$T/log"'
+echo "N. home không phải đầu não -> dừng"
+setup 0 secondary; rc=$(ROOT=0 run token); chk "exit 1, không file" '[ "$rc" = 1 ] && [ ! -e "$T/ha/worker.env" ]'
+echo "O. create lỗi -> không ghi file"
+setup 50 brain; rc=$(ROOT=0 TOKFAIL=1 run token); chk "exit 1, không file, không .tmp" '[ "$rc" = 1 ] && [ -z "$(ls -A "$T/ha")" ]'
+echo "P. dùng sudo -> từ chối"
+setup 50 brain; rc=$(ROOT=1 run token); [ "$(id -u)" = 0 ] && chk "(bỏ qua khi chạy root)" true || chk "chạy được bằng user (không yêu cầu root)" '[ "$rc" = 0 ]'
+echo "KẾT QUẢ: $pass đạt, $fail hỏng"; [ $fail = 0 ]

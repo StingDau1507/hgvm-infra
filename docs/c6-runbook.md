@@ -1,0 +1,46 @@
+# C-6 – TRẢ QUYỀN ĐẦU NÃO: home -> .178 (kịch bản, lập 05/12/2026)
+
+Giờ do người dùng chọn: **tối cuối tuần, ở nhà, giờ vắng**. Mỗi bước MỘT dòng, chạy xong báo kết quả rồi mới sang bước sau.
+Tổng thời gian dự kiến: ~25–35 phút (chuẩn bị 10, chuyển quyền 3–5, kiểm 10–15).
+Ảnh hưởng: **chặn ghi ~3–5 phút** (đăng nhập/xem vẫn được, không lưu tiến độ xem, không duyệt/quản trị), **luồng phát
+ngắt 2 lần** (web home chuyển dự phòng ~20 s; web .178 khởi động lại + VIP sang .178 ~20–60 s).
+
+## Điều kiện trước (Claude kiểm, chỉ đọc – ngay trước giờ hẹn)
+- C-4 xong (home auto_takeover=false) và C-5a xong (`~/hgvm-ha/worker.env` 600 trên home, DB home có worker `home` bật).
+- home brain/prio 50, .178 secondary/prio 0, `.244` ở home, lease_anomaly null cả hai máy.
+- db-sync .178 chạy đều (lượt cuối < 6 phút, integrity ok); data-sync .178 "data ok".
+- .178: `/cloud` đọc được 5 nguồn; web .178 healthy (standby); Caddy .178 khoẻ; thử worker API qua Caddy đạt
+  (`deploy/standby/test-worker-api-caddy.sh`, đã đạt 8/8 ngày 05/12 với mã ebbdfd1).
+- **Không có phim đang nhập**: `data/import/status.json` trên home không chạy auto_import (runner dừng chờ tối đa 1 giờ
+  – TimeoutStopSec=3600). Có thì chờ xong hoặc dời giờ.
+- Không ai đang xem (`/healthz` sessions = 0) – nếu có thì chờ.
+- Mã web .178 = mã mới nhất (có `revoke`); nếu chưa: Claude build lại image .178 (standby, không ảnh hưởng ai) trước giờ hẹn.
+
+## Các bước
+| # | Ở đâu | Lệnh (dự kiến) | Thời gian | Kiểm đạt | Quay lại |
+|---|---|---|---|---|---|
+| 0 | home | `bash ~/hgvm-ha/c3/c3-home.sh precheck` *(chỉ đọc – sẽ thêm)* | 1' | in "SẴN SÀNG" | – |
+| 1 | home (sudo) | `sudo systemctl stop hgvm-import-runner` | ≤1' (lâu hơn = đang nhập phim → chờ) | `systemctl is-active` = inactive | `sudo systemctl start hgvm-import-runner` |
+| 2 | .178 (sudo) | `sudo /usr/local/lib/hgvm-role/hgvm-handback.sh` | 2–4' | in "XONG: 178 là ĐẦU NÃO" | trước bước 4 của script: script TỰ quay lại (mở băng home, tắt bảo trì). Sau bước 4: xem mục "Sau điểm không quay lại" |
+| 3 | Claude kiểm (chỉ đọc) | – | 3' | .178 brain/prio 50, web .178 không standby, healthz qua VIP ok không standby; home fenced→secondary, web home standby; `.244` ở .178 (≤2'); Telegram chỉ .178 poll | – |
+| 4 | home (sudo) | cài drop-in worker: `sudo install -D -m 0644 ~/hgvm-ha/c3/runner-worker.conf /etc/systemd/system/hgvm-import-runner.service.d/worker.conf && sudo systemctl daemon-reload && sudo systemctl start hgvm-import-runner` | 1' | journal runner: hello 200, không 401/403; DB .178 `workers.home.last_seen_at` mới, last_ip .242/.243 | `sudo rm -f …/worker.conf && sudo systemctl daemon-reload` (runner để DỪNG cho tới khi sửa) |
+| 5 | người dùng + Claude | thử thật: xem 1 phim, mở trang YouTube, duyệt 1 video YouTube (worker home tải), quản trị mở được | 5–10' | việc `yt.fetch` running→done trên .178, file vào Media/ qua runner home | – |
+| 6 | Claude kiểm | cron: home db-sync/data-sync bắt đầu KÉO từ .178 (lượt */5 kế), .178 db-sync/data-sync "đầu não – bỏ qua" | 5' | home `hgvm.db` thành symlink db-slots, integrity ok | `crontab ~/hgvm-ha/crontab.bak-20261205-102658` (home) |
+
+Trong bước 2 (script hgvm-handback.sh trên .178), theo thứ tự:
+1. kiểm: lease của home, .178 secondary, điều khiển được home (khoá hgvmctl);
+2. bảo trì cả hai máy 15' (VIP không nhảy), **đóng băng home** (web home -> dự phòng, chặn ghi) – ~20 s;
+3. kéo DB cuối + integrity_check (~7 s), kéo data/ (~5 s);
+4. **đổi lease -> 178 (điểm không quay lại)**;
+5. hgvm-role .178 -> brain (≤10 s) -> hook brain: web .178 bỏ standby (container tạo lại ~20 s); home thấy lease mới ->
+   fenced -> secondary; tắt bảo trì -> keepalived: .178 150 > home 100 -> `.244` sang .178.
+
+## Sau điểm không quay lại (lease đã thuộc .178) mà có sự cố
+- Web .178 lỗi: **không** đổi lease bằng tay. Chạy handback NGƯỢC trên home (`sudo /usr/local/lib/hgvm-role/hgvm-handback.sh`
+  trên home – kéo DB .178 về, lease -> home). Đã cài sẵn ở C-3c, khoá dbsync178/datasync178/hgvmctl178 đã thử (B-2).
+- Runner worker lỗi: gỡ drop-in (cột "Quay lại" bước 4), runner dừng – việc tải chờ trong hàng đợi .178, không mất.
+- Mất tối đa: tiến độ xem/ghi trong vài giây giữa bước 2.3 và 2.4 (đã chặn ghi nên thực tế 0).
+
+## Sau C-6
+C-7 (≥ 1 ngày, đồng bộ ngược ổn): home auto_takeover=true (`sudo bash ~/hgvm-ha/c3/c3-home.sh takeover on`), sao lưu
+hgvm.db .178 lên NAS. Thu hồi token worker khi cần (trên .178): `docker exec hgvm-movie python3 -m app.worker_api revoke home`.

@@ -143,3 +143,10 @@ C-1 (home, sudo): sudo bash ~/hgvm-ha/c3/c3-home.sh handback.   C-2 (.178, sudo)
 | C-7 (sau ≥1 ngày) | người dùng | CÓ | không | home auto_takeover=true khi đồng bộ ngược đạt; sao lưu hgvm.db .178 lên NAS |
 | C-8 luồng phát | Claude + người dùng | – | giờ vắng (web .178 khởi động lại ~20 s) | |
 | C-9 ngày thử tắt home | người dùng | – | **CÓ** (tắt/bật máy) | sau 1 tuần |
+- 05/12 ~11:20 chuẩn bị C-4/C-5 (duyệt): src ebbdfd1 – `worker_api revoke <tên>` / `list` (không in token), runner dùng CHUNG
+  caps cho mọi client một token (lỗi tìm thấy: hello của client YouTube và client kênh ghi đè caps của nhau -> việc kênh
+  cần nas_write/cloud_mounts không ai nhận). Test src: 326 đạt, 5 lỗi có sẵn. c3-home.sh: `takeover off|on` (C-4/C-7),
+  `token` (C-5a) – tests/test_c3_takeover_token.sh 23 đạt. C-5b: deploy/home/runner-worker.conf (drop-in, CHƯA cài).
+  Thử worker API qua Caddy .178 bằng container tạm (DB trống, không khoá): deploy/standby/test-worker-api-caddy.sh 8/8 đạt
+  (IP home/NetBird qua Caddy 200; Internet 403; token sai/thiếu/đã thu hồi 401; container khác giả XFF 403). Web thật không đổi.
+  Kịch bản C-6: docs/c6-runbook.md.
