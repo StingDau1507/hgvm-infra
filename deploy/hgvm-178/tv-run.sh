@@ -5,6 +5,10 @@
 # (build-tv-image.sh), NetBird API qua https://netbird.hgvm.io.vn/api (NetBird trên home chỉ nghe 127.0.0.1).
 # Khoá: /srv/yt/secrets/hgvm.env (như web .178) + /srv/yt/secrets/hgvm-tv.env (PAT NetBird – D-1d, người dùng tự ghi; thiếu
 # thì bỏ qua -> không duyệt/gia nhập đường hầm được, phần xem vẫn chạy).
+# netbird.hgvm.io.vn -> TV_NETBIRD_IP (mặc định 192.168.88.242 = NetBird trên home) bằng --add-host: DNS công cộng trả IP WAN,
+# sau C-6 VIP nằm trên .178 -> hairpin vào chính nó treo. GĐ D chuyển NetBird sang .178 thì PHẢI sửa TV_NETBIRD_IP.
+# Tin proxy thêm .242/.243: sau D-2 hgvm-gate/thiết bị LAN tới TV .178 qua bộ chuyển tiếp TCP trên home (nguồn = home),
+# gate gửi X-Forwarded-For (IP đường hầm 10.77.x) -> phải tin home để giữ đúng IP khách như hôm nay.
 set -euo pipefail
 DOCKER=${DOCKER:-docker}
 NAME=${TV_NAME:-hgvm-tv}; PORT=${TV_PORT:-8092}; BIND=${TV_BIND:-0.0.0.0}; IMG=${TV_IMAGE:-hgvm-tv:178}
@@ -17,7 +21,7 @@ ef=(); for f in $ENVS; do [ -r "$f" ] && ef+=(--env-file "$f"); done
 LAN=$(grep -h -m1 '^HGVM_LAN_CIDRS=' $ENVS 2>/dev/null | head -1 | cut -d= -f2- || true)
 TP=$(grep -h -m1 '^HGVM_TRUSTED_PROXIES=' $ENVS 2>/dev/null | head -1 | cut -d= -f2- || true)
 TV_LAN="${LAN:-192.168.88.0/24,127.0.0.0/8,::1/128},${HGVM_TV_EXTRA_LAN:-192.168.40.0/24}"
-TV_TP="${TP:-127.0.0.0/8,::1/128},172.18.0.0/16"
+TV_TP="${TP:-127.0.0.0/8,::1/128},172.18.0.0/16,${TV_HOME_PROXIES:-192.168.88.242/32,192.168.88.243/32}"
 extra=(); for kv in ${TV_EXTRA_ENV:-}; do extra+=(-e "$kv"); done
 $DOCKER rm -f "$NAME" >/dev/null 2>&1 || true
 $DOCKER run -d --name "$NAME" --restart "${TV_RESTART:-unless-stopped}" --network "${TV_NETWORK:-host}" \
@@ -32,6 +36,7 @@ $DOCKER run -d --name "$NAME" --restart "${TV_RESTART:-unless-stopped}" --networ
   -e HGVM_TV_PORT="$PORT" -e HGVM_TV_BIND="$BIND" \
   -e HGVM_NB_API="${TV_NB_API:-https://netbird.hgvm.io.vn/api}" -e HGVM_NB_MGMT=https://netbird.hgvm.io.vn \
   -e HGVM_NB_GROUP="${TV_NB_GROUP:-dc3hs1ddtavc73ajfi6g}" -e HGVM_TUNNEL_TARGET="${TV_TUNNEL_TARGET:-10.77.173.220:8092}" \
+  --add-host "netbird.hgvm.io.vn:${TV_NETBIRD_IP:-192.168.88.242}" \
   "${extra[@]}" \
   --mount type=bind,source=/mnt/xpen240,target=/media/xpen240,readonly,bind-propagation=rslave \
   --mount type=bind,source=/mnt/xpen250,target=/media/xpen250,readonly,bind-propagation=rslave \

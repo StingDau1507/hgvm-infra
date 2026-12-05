@@ -26,11 +26,13 @@ chk "image hgvm-tv:178, host network, cổng 8092" 'RUNL | grep -q " hgvm-tv:178
 chk "KHÔNG --gpus; có /dev/dri, user 1000, nhóm 44/993" '! RUNL | grep -q -- "--gpus" && RUNL | grep -q -- "--device /dev/dri:/dev/dri" && RUNL | grep -q -- "-u 1000:1000" && RUNL | grep -q -- "--group-add 993"'
 chk "NAS chỉ đọc, data ~/hgvm-data" 'RUNL | grep -q "target=/media/xpen240,readonly" && RUNL | grep -q "target=/media/xpen250,readonly" && RUNL | grep -q -- "-v /home/vuminh/hgvm-data:/data"'
 chk "web chính .178, NetBird qua tên miền, standby=0" 'RUNL | grep -q "HGVM_TV_MAIN=http://127.0.0.1:8090" && RUNL | grep -q "HGVM_NB_API=https://netbird.hgvm.io.vn/api" && RUNL | grep -q "HGVM_STANDBY=0"'
-chk "LAN thêm 192.168.40.0/24, tin 172.18.0.0/16" 'RUNL | grep -q "HGVM_LAN_CIDRS=192.168.88.0/24,127.0.0.0/8,192.168.40.0/24" && RUNL | grep -q "HGVM_TRUSTED_PROXIES=caddy,172.18.0.1/32,172.18.0.0/16"'
+chk "LAN thêm 192.168.40.0/24, tin 172.18.0.0/16 + home .242/.243" 'RUNL | grep -q "HGVM_LAN_CIDRS=192.168.88.0/24,127.0.0.0/8,192.168.40.0/24" && RUNL | grep -q "HGVM_TRUSTED_PROXIES=caddy,172.18.0.1/32,172.18.0.0/16,192.168.88.242/32,192.168.88.243/32"'
+chk "netbird.hgvm.io.vn -> 192.168.88.242 bằng --add-host (tránh hairpin sau C-6)" 'RUNL | grep -q -- "--add-host netbird.hgvm.io.vn:192.168.88.242"'
 chk "env-file chỉ file có thật; khoá KHÔNG ra dòng lệnh/đầu ra" 'RUNL | grep -q -- "--env-file $T/a.env" && ! RUNL | grep -q khong-co && ! grep -q bimat "$T/log" "$T/out"'
 echo "B. chế độ thử (D-1b): tên/cổng/data/web khác"
 rc=$(tvrun TV_NAME=hgvm-tv-d1 TV_PORT=18092 TV_BIND=127.0.0.1 TV_DATA=/tmp/x TV_MAIN=http://127.0.0.1:18090 TV_NB_API=http://127.0.0.1:9/api)
 chk "đúng tên/cổng/bind/data/web/NB, KHÔNG đụng hgvm-tv thật" '[ "$rc" = 0 ] && RUNL | grep -q -- "--name hgvm-tv-d1" && RUNL | grep -q "HGVM_TV_BIND=127.0.0.1" && RUNL | grep -q "HGVM_TV_PORT=18092" && RUNL | grep -q -- "-v /tmp/x:/data" && RUNL | grep -q "HGVM_NB_API=http://127.0.0.1:9/api" && ! grep -q "rm -f hgvm-tv$" "$T/log"'
+rc=$(tvrun TV_NETBIRD_IP=192.168.88.178); chk "TV_NETBIRD_IP đổi được (GĐ D: NetBird sang .178)" 'RUNL | grep -q -- "--add-host netbird.hgvm.io.vn:192.168.88.178"'
 echo "C. thiếu image -> dừng, không xoá container cũ"
 rc=$(tvrun NOIMG=1); chk "exit 1, không rm/run" '[ "$rc" = 1 ] && ! grep -qE "^(rm|run)" "$T/log"'
 echo "D. không healthy -> exit≠0"

@@ -94,6 +94,12 @@ Mỗi GĐ: làm trên .178 trước, test, rồi mới hỏi đưa lên home. A 
 | R13 | Tên miền vuminh.online hết hạn 06/2027 | mất tên phụ | việc dọn trước 06/2027 đã ghi CLAUDE.md; chk_web chỉ dùng phim.hgvm.io.vn |
 | R14 | .178 một card mạng 2,5G, một nguồn điện | .178 chết = dựa vào home bật | home có thể bật từ xa (Wake-on-LAN qua router/mini PC – cân nhắc) |
 
+## 4b. Checklist GĐ D (ghi 05/12/2026)
+- [ ] Khi NetBird server chuyển sang .178: sửa `TV_NETBIRD_IP` (deploy/hgvm-178/tv-run.sh, mặc định 192.168.88.242 – hgvm-tv
+      .178 phân giải netbird.hgvm.io.vn bằng --add-host vì DNS công cộng trả IP WAN, hairpin treo) + `extra_hosts` của gate.
+- [ ] Trỏ app ĐT/TV sang .244:8092 + luật router IoT (192.168.40.0/24 -> .244:8092); bỏ bộ chuyển tiếp hgvm-fwd trên home.
+- [ ] Bỏ tin proxy .242/.243 ở web/TV .178 khi gate không còn qua home.
+
 ## 5. Danh sách kiểm tra – ngày thử vuminh-home TẮT (sau GĐ C, D)
 
 **Chuẩn bị (hôm trước)**
