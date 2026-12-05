@@ -8,7 +8,9 @@
 #   handback  : (sudo) cài hgvm-handback.sh vào /usr/local/lib/hgvm-role (để sau C-6 trả quyền ngược được)
 set -euo pipefail
 D=$(cd "$(dirname "$0")" && pwd); HA=/home/vuminh/hgvm-ha; TS=$(date +%Y%m%d-%H%M%S)
-[ "$(hostname)" = vuminh-home ] || { echo "chỉ chạy trên vuminh-home"; exit 1; }
+# Biến C3_* chỉ để test (tests/test_c3_home.sh); chạy thật không đặt.
+[ "$(hostname)" = "${C3_HOST:-vuminh-home}" ] || { echo "chỉ chạy trên vuminh-home"; exit 1; }
+SSH=${C3_SSH:-ssh}; KEYSCAN=${C3_KEYSCAN:-ssh-keyscan}; P=${C3_PEER:-192.168.88.178}; PEER_HOST=${C3_PEER_HOST:-vuminh-youtube}
 KEYS="dbsync178 datasync178 hgvmctl178"
 case "${1:-}" in
 keys)
@@ -21,27 +23,40 @@ keys)
 test-keys)
   [ "$(id -u)" != 0 ] || { echo "KHÔNG dùng sudo cho bước này"; exit 1; }
   EXP=${2:-}; [[ "$EXP" == SHA256:* ]] || { echo "cần đối số dấu vân tay: c3-home.sh test-keys SHA256:..."; exit 1; }
-  P=192.168.88.178; tmp=$(mktemp); trap 'rm -f "$tmp"' EXIT
-  if ssh-keygen -F "$P" >/dev/null 2>&1; then           # đã có trong known_hosts: so khoá đang lưu
-    ssh-keygen -F "$P" | grep -v '^#' | grep ed25519 > "$tmp" || true
-    fp=$(ssh-keygen -lf "$tmp" 2>/dev/null | awk '{print $2}' | head -1)
-    [ "$fp" = "$EXP" ] || { echo "known_hosts đã có .178 nhưng KHÁC ($fp) – DỪNG"; exit 1; }
-    echo "known_hosts đã có .178, khớp $fp"
+  tmp=$(mktemp); trap 'rm -f "$tmp"' EXIT
+  if ssh-keygen -F "$P" -f "$HOME/.ssh/known_hosts" >/dev/null 2>&1; then           # đã có trong known_hosts: so khoá đang lưu
+    ssh-keygen -F "$P" -f "$HOME/.ssh/known_hosts" | grep -v '^#' | grep ed25519 > "$tmp" || true
+    fp=$(ssh-keygen -lf "$tmp" 2>/dev/null | awk '{print $2}' | head -1 || true)
+    [ "$fp" = "$EXP" ] || { echo "known_hosts đã có $P nhưng KHÁC (${fp:-không có khoá ed25519}) – DỪNG"; exit 1; }
+    echo "known_hosts đã có $P, khớp $fp"
   else
-    ssh-keyscan -t ed25519 -T 10 "$P" 2>/dev/null > "$tmp"
-    fp=$(ssh-keygen -lf "$tmp" 2>/dev/null | awk '{print $2}' | head -1)
-    [ -n "$fp" ] && [ "$fp" = "$EXP" ] || { echo "DẤU VÂN TAY .178 = '${fp:-không đọc được}' KHÁC $EXP – DỪNG, không thêm"; exit 1; }
-    cat "$tmp" >> "$HOME/.ssh/known_hosts"; echo "khớp $fp – đã thêm .178 vào known_hosts"
+    "$KEYSCAN" -t ed25519 -T 10 "$P" 2>/dev/null > "$tmp" || true
+    fp=$(ssh-keygen -lf "$tmp" 2>/dev/null | awk '{print $2}' | head -1 || true)
+    [ -n "$fp" ] && [ "$fp" = "$EXP" ] || { echo "DẤU VÂN TAY $P = '${fp:-không đọc được}' KHÁC $EXP – DỪNG, không thêm"; exit 1; }
+    cat "$tmp" >> "$HOME/.ssh/known_hosts"; echo "khớp $fp – đã thêm $P vào known_hosts"
   fi
+  # Thử ĐỦ 3 khoá: ghi mã trả về từng khoá (bị từ chối = mã khác 0 – KHÔNG được làm dừng script), tổng kết ở cuối.
+  bad=0
   for k in $KEYS; do
     case $k in dbsync178) c="";; datasync178) c="rsync --server --sender -e.LsfxC . subs";; hgvmctl178) c="status";; esac
-    printf '%s -> ' "$k"
-    ssh -T -i "$HOME/.ssh/id_ed25519_$k" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes \
-        -o ConnectTimeout=10 vuminh@192.168.88.178 $c 2>&1 >/dev/null | head -1; [ "$k" = hgvmctl178 ] && \
-      ssh -T -i "$HOME/.ssh/id_ed25519_$k" -o IdentitiesOnly=yes -o BatchMode=yes vuminh@192.168.88.178 status
+    rc=0
+    if [ "$k" = hgvmctl178 ]; then
+      out=$("$SSH" -T -i "$HOME/.ssh/id_ed25519_$k" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes \
+            -o ConnectTimeout=10 "vuminh@$P" $c 2>&1) || rc=$?
+      want="rc=0 và {\"host\": \"$PEER_HOST\", ...}"
+      [ $rc = 0 ] && [[ "$out" == *"\"host\": \"$PEER_HOST\""* ]] && v="ĐÚNG" || v="SAI"
+    else   # chỉ lấy stderr (nếu lỡ xuất được thì stdout là dữ liệu nhị phân – bỏ)
+      out=$("$SSH" -T -i "$HOME/.ssh/id_ed25519_$k" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes \
+            -o ConnectTimeout=10 "vuminh@$P" $c 2>&1 >/dev/null) || rc=$?
+      want="bị từ chối (rc≠0) vì $P chưa là ĐẦU NÃO"
+      [ $rc != 0 ] && [[ "$out" == *"ĐẦU NÃO"* ]] && v="ĐÚNG" || v="SAI"
+    fi
+    echo "$k -> rc=$rc: $(printf '%s' "$out" | head -1)"
+    echo "   mong đợi: $want -> $v"
+    [ "$v" = "ĐÚNG" ] || bad=$((bad+1))
   done
-  echo "(đúng: dbsync/datasync bị .178 TỪ CHỐI vì .178 chưa là đầu não; hgvmctl in {\"host\": \"vuminh-youtube\", ...})"
-  echo "Quay lại phần known_hosts: ssh-keygen -R $P" ;;
+  echo "Quay lại phần known_hosts: ssh-keygen -R $P -f ~/.ssh/known_hosts"
+  if [ $bad = 0 ]; then echo "KẾT QUẢ test-keys: cả 3 khoá ĐÚNG"; else echo "KẾT QUẢ test-keys: $bad khoá SAI – dừng, báo Claude"; exit 1; fi ;;
 export)
   [ "$(id -u)" != 0 ] || { echo "KHÔNG dùng sudo cho bước này"; exit 1; }
   cp -p "$HA/db-export.sh" "$HA/db-export.sh.bak-$TS"
