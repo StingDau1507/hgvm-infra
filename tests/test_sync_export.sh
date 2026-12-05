@@ -12,6 +12,7 @@ chk() { if eval "$2"; then ok "$1"; else ko "$1"; fi; }
 echo '{"role": "brain"}' > "$T/brain.json"; echo '{"role": "secondary"}' > "$T/sec.json"
 SRC="$T/src"; mkdir -p "$SRC/subs/a" "$SRC/import/yt" "$SRC/cache" "$SRC/db-slots"
 echo s1 > "$SRC/subs/a/x.srt"; echo q > "$SRC/import/yt/delete.json"; echo c > "$SRC/yt-cookies.json"
+echo L > "$SRC/import/run-20261205-1.log"; echo L > "$SRC/import/yt/a.log"; echo '{}' > "$SRC/import/status.json"
 echo BIG > "$SRC/cache/poster.jpg"; echo secret > "$SRC/db-slots/hgvm-1.db"; echo x > "$SRC/import/.q.json.tmp"
 sqlite3 "$SRC/hgvm.db" "CREATE TABLE t(a); INSERT INTO t VALUES (42);"
 
@@ -53,6 +54,19 @@ chk "kéo được (exit 0)" '[ $rc = 0 ] && [[ "$out" == *"data ok"* ]]'
 chk "có subs/import/yt-cookies" '[ -f "$DST/subs/a/x.srt" ] && [ -f "$DST/import/yt/delete.json" ] && [ -f "$DST/yt-cookies.json" ]'
 chk "KHÔNG kéo cache/db-slots/hgvm.db/*.tmp" '[ ! -e "$DST/cache" ] && [ ! -e "$DST/db-slots" ] && [ ! -e "$DST/hgvm.db" ] && [ ! -e "$DST/import/.q.json.tmp" ]'
 chk "không xoá file chỉ có ở máy này" '[ -f "$DST/subs/chi-o-dich.srt" ]'
+chk "KHÔNG kéo *.log (cả thư mục con), vẫn kéo *.json trạng thái" '[ ! -e "$DST/import/run-20261205-1.log" ] && [ ! -e "$DST/import/yt/a.log" ] && [ -f "$DST/import/status.json" ]'
+cat > "$T/bin/rsync-ghi" <<'X'
+#!/bin/sh
+echo "$*" > "$ARGLOG"; exec rsync "$@"
+X
+chmod +x "$T/bin/rsync-ghi"
+PATH="$T/bin:$PATH" FORCED="$R/data-export.sh" HGVM_DATA="$SRC" HGVM_STATE="$T/brain.json" ARGLOG="$T/args" RSYNC="$T/bin/rsync-ghi" \
+  DATA="$DST" SRC=x KEY=/dev/null STATE="$T/sec.json" bash "$R/data-sync.sh" >/dev/null 2>&1
+chk "bwlimit mặc định 10240, không --delete" 'grep -q -- "--bwlimit=10240" "$T/args" && ! grep -q -- "--delete" "$T/args"'
+PATH="$T/bin:$PATH" FORCED="$R/data-export.sh" HGVM_DATA="$SRC" HGVM_STATE="$T/brain.json" ARGLOG="$T/args" RSYNC="$T/bin/rsync-ghi" \
+  BWLIMIT=500 DRY=1 DATA="$DST" SRC=x KEY=/dev/null STATE="$T/sec.json" bash "$R/data-sync.sh" >/dev/null 2>&1
+chk "BWLIMIT đổi được; DRY=1 thêm --dry-run" 'grep -q -- "--bwlimit=500" "$T/args" && grep -q -- "--dry-run" "$T/args"'
+
 out=$(ds "$T/brain.json"); chk "máy này là đầu não -> không kéo" '[[ "$out" == *"không kéo data"* ]]'
 out=$(PATH="$T/bin:$PATH" FORCED="$R/data-export.sh" HGVM_DATA="$SRC" HGVM_STATE="$T/sec.json" DATA="$DST" SRC=x KEY=/dev/null STATE="$T/sec.json" bash "$R/data-sync.sh" 2>&1); rc=$?
 chk "nguồn không phải đầu não -> lỗi, không kéo" '[ $rc != 0 ]'

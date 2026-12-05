@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # CHẠY TRÊN MÁY DỰ PHÒNG (cron user vuminh, sau db-sync). Kéo các mục data/ (không DB, không cache ảnh) từ ĐẦU NÃO qua
 # khoá riêng (máy kia: data-export.sh = rrsync -ro + danh sách cho phép). KHÔNG chạy khi máy này giữ VIP / là đầu não.
-# KHÔNG --delete: chỉ thêm/cập nhật (máy kia hỏng/trống không thể xoá data máy này). FORCE=1 (handback): chờ khoá, lỗi = dừng.
+# KHÔNG --delete: chỉ thêm/cập nhật; bỏ *.log; giới hạn băng thông (BWLIMIT KiB/s, mặc định 10240) (máy kia hỏng/trống không thể xoá data máy này). FORCE=1 (handback): chờ khoá, lỗi = dừng.
 set -euo pipefail
 case "$(hostname)" in
   vuminh-home) D_DATA=/opt/docker-stack/HGVM/Movie/data; D_SRC=192.168.88.178; D_KEY=$HOME/.ssh/id_ed25519_datasync178 ;;
@@ -24,6 +24,9 @@ src[0]="vuminh@$SRC${src[0]}"
 t0=$(date +%s)
 # --ignore-missing-args: mục chưa có ở đầu não (vd import/ trước lần đầu) không làm lỗi cả lượt
 DRYF=(); [ "${DRY:-0}" = 1 ] && DRYF=(--dry-run --stats)     # DRY=1: chỉ liệt kê, không ghi
-"$RSYNC" -a "${DRYF[@]}" --ignore-missing-args --exclude='*.tmp' --exclude='.*.tmp' --timeout=120 \
+# Bỏ *.log (05/12/2026, người dùng): nhật ký chạy ~97% dung lượng import/, không cần cho thế chỗ; *.json trạng thái vẫn chép.
+# --bwlimit: KiB/s (mặc định 10240 ≈ 10 MB/s, đổi bằng BWLIMIT). Không --delete.
+"$RSYNC" -a "${DRYF[@]}" --ignore-missing-args --exclude='*.tmp' --exclude='.*.tmp' --exclude='*.log' \
+  --bwlimit="${BWLIMIT:-10240}" --timeout=120 \
   -e "ssh -T -i $KEY -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=10" "${src[@]}" "$DATA/"
 echo "$(date '+%F %T') data ok trong $(( $(date +%s) - t0 ))s"
