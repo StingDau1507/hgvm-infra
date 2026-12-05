@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# CHẠY TRÊN MÁY DỰ PHÒNG (cron user vuminh, sau db-sync). Kéo các mục data/ (không DB, không cache ảnh) từ ĐẦU NÃO qua
+# CHẠY TRÊN MÁY DỰ PHÒNG (cron user vuminh, sau db-sync). Kéo các mục data/ (không DB) + cache/images từ ĐẦU NÃO qua
 # khoá riêng (máy kia: data-export.sh = rrsync -ro + danh sách cho phép). KHÔNG chạy khi máy này giữ VIP / là đầu não.
 # KHÔNG --delete: chỉ thêm/cập nhật; bỏ *.log; giới hạn băng thông (BWLIMIT KiB/s, mặc định 10240) (máy kia hỏng/trống không thể xoá data máy này). FORCE=1 (handback): chờ khoá, lỗi = dừng.
 set -euo pipefail
@@ -32,3 +32,18 @@ DRYF=(); [ "${DRY:-0}" = 1 ] && DRYF=(--dry-run --stats)     # DRY=1: chỉ li�
   --bwlimit="${BWLIMIT:-10240}" --timeout=120 \
   -e "ssh -T -i $KEY -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=10" "${src[@]}" "$DATA/"
 echo "$(date '+%F %T') data ok trong $(( $(date +%s) - t0 ))s"
+# cache/images (05/12/2026): ảnh poster/backdrop/tập do scanner ĐẦU NÃO tạo và KHÔNG tự tạo lại ở máy kia -> kéo bổ sung,
+# không --delete, mỗi IMG_EVERY phút (mặc định 30; FORCE=1/handback: luôn kéo). IMAGES=0 để tắt. ~290k file: lượt không
+# đổi gì chỉ dò danh sách (vài giây). Lỗi phần ảnh KHÔNG làm hỏng lượt (trừ FORCE=1).
+STAMP="$DATA/.img-sync.stamp"
+if [ "${IMAGES:-1}" = 1 ] && { [ "${FORCE:-0}" = 1 ] || [ -z "$(find "$STAMP" -mmin -"${IMG_EVERY:-30}" 2>/dev/null)" ]; }; then
+  t1=$(date +%s); mkdir -p "$DATA/cache/images"
+  if "$RSYNC" -a --no-owner --no-group "${DRYF[@]}" --exclude='*.tmp' --bwlimit="${BWLIMIT:-10240}" --timeout=300 \
+       -e "ssh -T -i $KEY -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=10" \
+       "vuminh@$SRC:cache/images/" "$DATA/cache/images/"; then
+    [ "${DRY:-0}" = 1 ] || touch "$STAMP"
+    echo "$(date '+%F %T') images ok trong $(( $(date +%s) - t1 ))s"
+  else
+    rc=$?; echo "$(date '+%F %T') images LỖI rsync $rc"; if [ "${FORCE:-0}" = 1 ]; then exit $rc; fi
+  fi
+fi

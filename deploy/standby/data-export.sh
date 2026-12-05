@@ -2,7 +2,7 @@
 # CHẠY TRÊN MÁY ĐẦU NÃO, CHỈ qua khoá SSH đồng bộ data của máy kia (command= , from=, restrict):
 #   command="<thư mục>/data-export.sh",from="<IP máy kia>",restrict ssh-ed25519 ... hgvm-data-sync
 # Chỉ cho rsync ĐỌC (rrsync -ro) trong thư mục data, và chỉ các mục trong danh sách (không DB – DB đi bằng db-export,
-# không cache ảnh 10+ GB – tự tạo lại, không db-slots/backups). Chỉ khi máy này là ĐẦU NÃO (như db-export).
+# không db-slots/backups). Cache ảnh: CHỈ cache/images (ảnh do scanner đầu não tạo, KHÔNG tự tạo lại – 05/12/2026). Chỉ khi máy này là ĐẦU NÃO (như db-export).
 set -eu
 case "$(hostname)" in
   vuminh-home) DATA=${HGVM_DATA:-/opt/docker-stack/HGVM/Movie/data} ;;
@@ -26,6 +26,7 @@ for p in $paths; do
   case "/$p/" in */../*) deny "đường dẫn có .." ;; esac
   top=${p%%/*}
   ok=0; for a in $ALLOW; do [ "$top" = "$a" ] && ok=1; done
+  case "$p" in cache/images|cache/images/*) ok=1 ;; esac     # chỉ ảnh, không phần khác của cache/
   [ $ok = 1 ] || deny "mục không cho phép: $p"
   [ -e "$DATA/$p" ] && keep="${keep:+$keep }$p"     # rrsync từ chối mục chưa có -> bỏ (vd import/ trước lần đầu)
 done
