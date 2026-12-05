@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # CHẠY TRÊN .178: (tạo lại) container dịch vụ TV hgvm-tv – bản .178 của tvsvc/run.sh (home). Gọi bởi role-tv.sh (brain)
 # hoặc tay. Mặc định = chạy THẬT (cổng 8092, DB ~/hgvm-data). Thử (D-1b) bằng biến: TV_NAME TV_PORT TV_BIND TV_DATA TV_MAIN
-# TV_ENV_FILES TV_EXTRA_ENV, TV_STANDBY (0/1). Khác home: không --gpus (VAAPI UHD 630), image hgvm-tv:178 build từ kho
+# TV_ENV_FILES TV_EXTRA_ENV, TV_STANDBY (0/1), TV_NETWORK (mặc định host), TV_RESTART. Khác home: không --gpus (VAAPI UHD 630), image hgvm-tv:178 build từ kho
 # (build-tv-image.sh), NetBird API qua https://netbird.hgvm.io.vn/api (NetBird trên home chỉ nghe 127.0.0.1).
 # Khoá: /srv/yt/secrets/hgvm.env (như web .178) + /srv/yt/secrets/hgvm-tv.env (PAT NetBird – D-1d, người dùng tự ghi; thiếu
 # thì bỏ qua -> không duyệt/gia nhập đường hầm được, phần xem vẫn chạy).
@@ -20,7 +20,7 @@ TV_LAN="${LAN:-192.168.88.0/24,127.0.0.0/8,::1/128},${HGVM_TV_EXTRA_LAN:-192.168
 TV_TP="${TP:-127.0.0.0/8,::1/128},172.18.0.0/16"
 extra=(); for kv in ${TV_EXTRA_ENV:-}; do extra+=(-e "$kv"); done
 $DOCKER rm -f "$NAME" >/dev/null 2>&1 || true
-$DOCKER run -d --name "$NAME" --restart unless-stopped --network host \
+$DOCKER run -d --name "$NAME" --restart "${TV_RESTART:-unless-stopped}" --network "${TV_NETWORK:-host}" \
   --device /dev/dri:/dev/dri --group-add 44 --group-add 993 -u 1000:1000 \
   --security-opt no-new-privileges:true --log-opt max-size=10m --log-opt max-file=3 \
   "${ef[@]}" \

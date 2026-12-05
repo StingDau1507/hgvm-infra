@@ -73,3 +73,4 @@ Sau C-6: web home dự phòng + DB home bị thay bằng bản .178 mỗi 5 phú
 mới hỏng, ghi bị đè. => Phải làm trước (hoặc cùng) C-6 phần GĐ D: D-1…D-3 (đề xuất trong trả lời cho người dùng).
 **NX3** – `c3-home.sh precheck` thêm: drop-in có HGVM_BRAIN_CONNECT; worker API -> .244 = 401, -> .178 = 503 (403 = SAI);
 hgvm-tv còn HGVM_TV_MAIN=127.0.0.1 -> SAI; hgvm-gate còn 127.0.0.1 -> SAI. Chỉ đọc đúng 2 biến đó (không in Env khác).
+- D-1b 05/12 ~12:00 XONG: deploy/hgvm-178/test-tv-d1.sh (bản sao DB, mạng docker --internal, TV nghe 127.0.0.1 trong netns riêng, NAS ro, không nạp khoá) 12/12 đạt: healthz; phiên TV đúng 200 / sai 401; proxy /api/home 200; H.264 copy (remux) + HEVC 10-bit chuyển mã h264_vaapi /dev/dri/renderD128; progress vào bản sao, DB thật không có user thử; enroll không NetBird -> 503 gọn; không ra Internet, 0 dòng Telegram/NetBird; web .178 thật không khởi động lại; dọn sạch. Phiên TV tạo thẳng trong bản sao (không thử luồng ghép mã /tv/pair).
