@@ -8,6 +8,7 @@
 #   handback  : (sudo) cài hgvm-handback.sh vào /usr/local/lib/hgvm-role (để sau C-6 trả quyền ngược được)
 #   takeover off|on : (sudo, C-4/C-7) đặt auto_takeover trong /etc/hgvm-role.json (sao lưu có giờ, kiểm JSON), restart
 #               hgvm-role, xác minh: vẫn brain/prio 50, healthz ok không standby, container web KHÔNG bị tạo lại
+#   precheck  : (C-6 bước 0, CHỈ ĐỌC) kiểm điều kiện trước handback -> "SẴN SÀNG" / "CHƯA SẴN SÀNG" + lý do
 #   token     : (C-5a) tạo worker "home" trong DB đầu não (home) -> ghi THẲNG ~/hgvm-ha/worker.env (600), không in token
 set -euo pipefail
 D=$(cd "$(dirname "$0")" && pwd); HA=${C3_HA:-/home/vuminh/hgvm-ha}; TS=$(date +%Y%m%d-%H%M%S)
@@ -15,6 +16,7 @@ D=$(cd "$(dirname "$0")" && pwd); HA=${C3_HA:-/home/vuminh/hgvm-ha}; TS=$(date +
 [ "$(hostname)" = "${C3_HOST:-vuminh-home}" ] || { echo "chỉ chạy trên vuminh-home"; exit 1; }
 RJ=${C3_ROLE_JSON:-/etc/hgvm-role.json}; RUN=${C3_RUN:-/run/hgvm-role}; DOCKER=${C3_DOCKER:-docker}
 SYSTEMCTL=${C3_SYSTEMCTL:-systemctl}; CURL=${C3_CURL:-curl}; SETTLE=${C3_SETTLE:-25}; WAITMAX=${C3_WAIT:-90}
+DATA=${C3_DATA:-/opt/docker-stack/HGVM/Movie/data}; IPCMD=${C3_IP:-ip}
 is_root() { [ "$(id -u)" = 0 ] || [ "${C3_ROOT_OK:-0}" = 1 ]; }
 SSH=${C3_SSH:-ssh}; KEYSCAN=${C3_KEYSCAN:-ssh-keyscan}; P=${C3_PEER:-192.168.88.178}; PEER_HOST=${C3_PEER_HOST:-vuminh-youtube}
 KEYS="dbsync178 datasync178 hgvmctl178"
@@ -128,6 +130,54 @@ PY
   if [ "$before" = "$after" ]; then echo "container web KHÔNG bị tạo lại (StartedAt giữ nguyên)"; else echo "CẢNH BÁO: container web đã khởi động lại ($before -> $after)"; bad=1; fi
   echo "Quay lại: sudo cp -p $RJ.bak-role-$TS $RJ && sudo systemctl restart hgvm-role"
   [ $bad = 0 ] && echo "KẾT QUẢ takeover $2: ĐẠT" || { echo "KẾT QUẢ takeover $2: CÓ MỤC SAI – báo Claude"; exit 1; } ;;
+precheck)
+  [ "$(id -u)" != 0 ] || { echo "KHÔNG dùng sudo cho bước này"; exit 1; }
+  bad=0; warn=0
+  ok()   { echo "  ĐẠT  $*"; }
+  no()   { echo "  SAI  $*"; bad=$((bad+1)); }
+  wait_() { echo "  CHỜ  $*"; warn=$((warn+1)); }
+  echo "== C-6 bước 0 – kiểm trước handback (chỉ đọc) $(date '+%F %T')"
+  st=$(python3 -c "import json,sys;d=json.load(open(sys.argv[1]));print(d.get('role'),d.get('lease_anomaly'))" "$RUN/state.json" 2>/dev/null || echo "? ?")
+  [ "$st" = "brain None" ] && [ "$(cat "$RUN/prio" 2>/dev/null)" = 50 ] && ok "home brain, prio 50, không bất thường lease" || no "home vai trò/prio: $st prio=$(cat "$RUN/prio" 2>/dev/null)"
+  "$IPCMD" -br addr 2>/dev/null | grep -q '192\.168\.88\.244/' && ok "VIP .244 ở home" || no "VIP .244 KHÔNG ở home"
+  at=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1])).get('auto_takeover', True))" "$RJ" 2>/dev/null || echo "?")
+  [ "$at" = False ] && ok "auto_takeover=false (C-4)" || no "auto_takeover=$at (cần false – C-4)"
+  F=$HA/worker.env
+  if [ -f "$F" ] && [ "$(stat -c %a "$F")" = 600 ] && [ "$(grep -c '^HGVM_WORKER_TOKEN=hw_' "$F")" = 1 ]; then ok "worker.env 600, 1 dòng token (C-5a)"; else no "worker.env thiếu/sai quyền (C-5a)"; fi
+  [ -f "$D/runner-worker.conf" ] && ok "có runner-worker.conf (C-5b)" || no "thiếu $D/runner-worker.conf"
+  w=$("$DOCKER" exec hgvm-movie python3 -c "import sqlite3;r=sqlite3.connect('/data/hgvm.db').execute(\"SELECT enabled FROM workers WHERE name='home'\").fetchone();print(r[0] if r else 'none')" 2>/dev/null || echo "?")
+  [ "$w" = 1 ] && ok "DB: worker 'home' đang bật" || no "DB: worker 'home' = $w"
+  [ -x /usr/local/lib/hgvm-role/hgvm-handback.sh ] || [ -n "${C3_SKIP_LIB:-}" ] && ok "hgvm-handback.sh đã cài (handback ngược)" || no "chưa cài /usr/local/lib/hgvm-role/hgvm-handback.sh"
+  busy=$(python3 - "$DATA/import" <<'PY'
+import json, os, sys
+d = sys.argv[1]
+def rd(f):
+    try:
+        return json.load(open(os.path.join(d, f)))
+    except Exception:
+        return {}
+out = []
+s = rd("status.json")
+if s.get("state") not in ("idle", None) or s.get("external"):
+    out.append("nhập phim đang chạy (status.json state=%s, external=%s)" % (s.get("state"), s.get("external")))
+if rd("fetch/state.json").get("phase") not in ("idle", None):
+    out.append("tải cloud đang chạy (fetch phase=%s)" % rd("fetch/state.json").get("phase"))
+if rd("yt/state.json").get("current"):
+    out.append("đang tải YouTube (yt current=%s – dừng runner thì tải lại từ phần dở)" % rd("yt/state.json").get("current"))
+print("\n".join(out))
+PY
+)
+  if [ -z "$busy" ]; then ok "runner rảnh (không nhập/tải)"; else while IFS= read -r l; do wait_ "$l"; done <<< "$busy"; fi
+  hz=$("$CURL" -sk -m 5 --resolve phim.hgvm.io.vn:443:192.168.88.244 https://phim.hgvm.io.vn/healthz || true)
+  ses=$(python3 -c "import json,sys;d=json.loads(sys.argv[1]);print(d.get('sessions','?') if d.get('ok') and not d.get('standby') else 'lỗi')" "$hz" 2>/dev/null || echo lỗi)
+  case "$ses" in 0) ok "healthz qua VIP ok, 0 người xem" ;; lỗi) no "healthz qua VIP: $hz" ;; *) wait_ "$ses phiên đang xem" ;; esac
+  out=$("$SSH" -T -i "$HOME/.ssh/id_ed25519_hgvmctl178" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes \
+        -o ConnectTimeout=10 "vuminh@$P" status 2>/dev/null || true)
+  r178=$(python3 -c "import json,sys;d=json.loads(sys.argv[1]);print(d.get('host'),d.get('role'))" "$out" 2>/dev/null || echo "? ?")
+  [ "$r178" = "$PEER_HOST secondary" ] && ok ".178 secondary (khoá hgvmctl178)" || no ".178: $r178"
+  if [ $bad = 0 ] && [ $warn = 0 ]; then echo "KẾT QUẢ precheck: SẴN SÀNG"
+  elif [ $bad = 0 ]; then echo "KẾT QUẢ precheck: CHỜ ($warn mục) – chạy lại sau ít phút"; exit 3
+  else echo "KẾT QUẢ precheck: CHƯA SẴN SÀNG ($bad SAI, $warn CHỜ) – KHÔNG làm C-6"; exit 1; fi ;;
 token)
   [ "$(id -u)" != 0 ] || { echo "KHÔNG dùng sudo cho bước này"; exit 1; }
   F=$HA/worker.env

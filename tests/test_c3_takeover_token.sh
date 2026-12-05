@@ -20,13 +20,22 @@ case "$1" in
   exec) shift 2; case "$*" in
       *"-m app.worker_api create home"*) echo "$*" >> "$T_LOG"; [ "${TOKFAIL:-0}" = 1 ] && exit 1; echo "hw_ABCDEFGHIJKLMNOPQRSTUVWXYZabcdef0123456789" ;;
       *"COUNT(*)"*) echo "${HAVE:-0}" ;;
+      *"SELECT enabled FROM workers"*) echo "${WEN:-1}" ;;
       *"SELECT name,enabled"*) echo "DB: ('home', 1, 1796433500)" ;;
       *) exit 9 ;; esac ;;
 esac
 X
 cat > "$T/bin/curl" <<'X'
 #!/bin/sh
-echo "${HZ:-{\"ok\":true,\"sessions\":0,\"scan\":true}}"
+if [ -n "${HZ:-}" ]; then echo "$HZ"; else echo '{"ok":true,"sessions":0,"scan":true}'; fi
+X
+cat > "$T/bin/ip" <<'X'
+#!/bin/sh
+echo "enp7s0 UP 192.168.88.242/24 ${VIP-192.168.88.244/24}"
+X
+cat > "$T/bin/ssh" <<'X'
+#!/bin/sh
+echo "{\"host\": \"vuminh-youtube\", \"role\": \"${R178:-secondary}\"}"
 X
 chmod +x "$T/bin/"*
 setup() {  # $1 prio ; $2 role
@@ -39,6 +48,7 @@ setup() {  # $1 prio ; $2 role
 run() {  # $@ lệnh con
   env C3_HOST="$(hostname)" T_LOG="$T/log" C3_RUN="$T/run" C3_ROLE_JSON="$T/etc/role.json" C3_HA="$T/ha" C3_DOCKER="$T/bin/docker" \
     C3_SYSTEMCTL="$T/bin/systemctl" C3_CURL="$T/bin/curl" C3_SETTLE=0 C3_WAIT=5 C3_ROOT_OK="${ROOT:-1}" \
+    C3_IP="$T/bin/ip" C3_SSH="$T/bin/ssh" C3_DATA="$T/data" C3_SKIP_LIB=1 C3_PEER_HOST=vuminh-youtube \
     bash "$S" "$@" > "$T/out" 2>&1; echo $?
 }
 J() { python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['auto_takeover'])" "$T/etc/role.json"; }
@@ -86,4 +96,31 @@ echo "O. create lỗi -> không ghi file"
 setup 50 brain; rc=$(ROOT=0 TOKFAIL=1 run token); chk "exit 1, không file, không .tmp" '[ "$rc" = 1 ] && [ -z "$(ls -A "$T/ha")" ]'
 echo "P. dùng sudo -> từ chối"
 setup 50 brain; rc=$(ROOT=1 run token); [ "$(id -u)" = 0 ] && chk "(bỏ qua khi chạy root)" true || chk "chạy được bằng user (không yêu cầu root)" '[ "$rc" = 0 ]'
+
+pre() {  # chuẩn bị máy "sẵn sàng" giả
+  setup 50 brain; echo '{"me": "home", "auto_takeover": false}' > "$T/etc/role.json"
+  printf 'HGVM_WORKER_TOKEN=hw_x\n' > "$T/ha/worker.env"; chmod 600 "$T/ha/worker.env"
+  rm -rf "$T/data"; mkdir -p "$T/data/import/yt" "$T/data/import/fetch"
+  echo '{"state": "idle", "external": false}' > "$T/data/import/status.json"
+  echo '{"phase": "idle"}' > "$T/data/import/fetch/state.json"; echo '{"current": null}' > "$T/data/import/yt/state.json"
+}
+HZ0='{"ok":true,"sessions":0,"scan":true}'
+echo "Q. precheck – đủ điều kiện -> SẴN SÀNG"
+pre; rc=$(ROOT=0 HZ="$HZ0" run precheck); [ -n "${DBG:-}" ] && cat "$T/out"; chk "exit 0 + SẴN SÀNG, không SAI/CHỜ" '[ "$rc" = 0 ] && grep -q "SẴN SÀNG" "$T/out" && ! grep -qE "^  (SAI|CHỜ)" "$T/out"'
+chk "không ghi/đổi gì (không restart, không create)" '[ ! -s "$T/log" ]'
+echo "R. precheck – đang tải YouTube + có người xem -> CHỜ (exit 3)"
+pre; echo '{"current": "11375"}' > "$T/data/import/yt/state.json"; rc=$(ROOT=0 HZ='{"ok":true,"sessions":2}' run precheck)
+chk "exit 3, 2 mục CHỜ" '[ "$rc" = 3 ] && [ "$(grep -c "^  CHỜ" "$T/out")" = 2 ]'
+echo "S. precheck – nhập phim đang chạy -> CHỜ"
+pre; echo '{"state": "running", "external": false}' > "$T/data/import/status.json"; rc=$(ROOT=0 HZ="$HZ0" run precheck)
+chk "exit 3" '[ "$rc" = 3 ] && grep -q "nhập phim đang chạy" "$T/out"'
+echo "T. precheck – auto_takeover chưa false, chưa có token, worker DB tắt, VIP không ở home, .178 brain -> 5 SAI"
+pre; echo '{"me": "home"}' > "$T/etc/role.json"; rm -f "$T/ha/worker.env"
+rc=$(ROOT=0 HZ="$HZ0" WEN=0 VIP= R178=brain run precheck)
+chk "exit 1, 5 SAI, KHÔNG làm C-6" '[ "$rc" = 1 ] && [ "$(grep -c "^  SAI" "$T/out")" = 5 ] && grep -q "KHÔNG làm C-6" "$T/out"'
+echo "U. precheck – web đang dự phòng (standby) -> SAI"
+pre; rc=$(ROOT=0 HZ='{"ok":true,"standby":true,"sessions":0}' run precheck); chk "exit 1" '[ "$rc" = 1 ]'
+echo "V. precheck – không cho sudo"
+pre; rc=$(ROOT=1 run precheck); [ "$(id -u)" = 0 ] && chk "(bỏ qua khi root)" true || chk "user thường chạy được" '[ "$rc" = 0 ]'
+[ -n "${DBG:-}" ] && cat "$T/out"
 echo "KẾT QUẢ: $pass đạt, $fail hỏng"; [ $fail = 0 ]

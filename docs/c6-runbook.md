@@ -19,7 +19,7 @@ ngắt 2 lần** (web home chuyển dự phòng ~20 s; web .178 khởi động l
 ## Các bước
 | # | Ở đâu | Lệnh (dự kiến) | Thời gian | Kiểm đạt | Quay lại |
 |---|---|---|---|---|---|
-| 0 | home | `bash ~/hgvm-ha/c3/c3-home.sh precheck` *(chỉ đọc – sẽ thêm)* | 1' | in "SẴN SÀNG" | – |
+| 0 | home | `bash ~/hgvm-ha/c3/c3-home.sh precheck` (chỉ đọc, không sudo; 10 mục, test 6 ca) | 1' | dòng cuối "KẾT QUẢ precheck: SẴN SÀNG" (exit 0). "CHỜ" (exit 3: đang nhập/tải, có người xem) = chạy lại sau ít phút; "CHƯA SẴN SÀNG" (exit 1) = KHÔNG làm C-6 | – |
 | 1 | home (sudo) | `sudo systemctl stop hgvm-import-runner` | ≤1' (lâu hơn = đang nhập phim → chờ) | `systemctl is-active` = inactive | `sudo systemctl start hgvm-import-runner` |
 | 2 | .178 (sudo) | `sudo /usr/local/lib/hgvm-role/hgvm-handback.sh` | 2–4' | in "XONG: 178 là ĐẦU NÃO" | trước bước 4 của script: script TỰ quay lại (mở băng home, tắt bảo trì). Sau bước 4: xem mục "Sau điểm không quay lại" |
 | 3 | Claude kiểm (chỉ đọc) | – | 3' | .178 brain/prio 50, web .178 không standby, healthz qua VIP ok không standby; home fenced→secondary, web home standby; `.244` ở .178 (≤2'); Telegram chỉ .178 poll | – |
@@ -34,6 +34,9 @@ Trong bước 2 (script hgvm-handback.sh trên .178), theo thứ tự:
 4. **đổi lease -> 178 (điểm không quay lại)**;
 5. hgvm-role .178 -> brain (≤10 s) -> hook brain: web .178 bỏ standby (container tạo lại ~20 s); home thấy lease mới ->
    fenced -> secondary; tắt bảo trì -> keepalived: .178 150 > home 100 -> `.244` sang .178.
+   Thời điểm VIP chuyển: cả hai máy đặt `preempt_delay 120` -> VIP có thể sang NGAY hoặc sau tới ~2 phút (trong lúc
+   chờ, VIP còn ở home: web home dự phòng – xem được, chặn ghi). Bước 3 chờ tối đa 3 phút; quá thì báo Claude, KHÔNG
+   restart keepalived.
 
 ## Sau điểm không quay lại (lease đã thuộc .178) mà có sự cố
 - Web .178 lỗi: **không** đổi lease bằng tay. Chạy handback NGƯỢC trên home (`sudo /usr/local/lib/hgvm-role/hgvm-handback.sh`
@@ -41,6 +44,14 @@ Trong bước 2 (script hgvm-handback.sh trên .178), theo thứ tự:
 - Runner worker lỗi: gỡ drop-in (cột "Quay lại" bước 4), runner dừng – việc tải chờ trong hàng đợi .178, không mất.
 - Mất tối đa: tiến độ xem/ghi trong vài giây giữa bước 2.3 và 2.4 (đã chặn ghi nên thực tế 0).
 
+## Dọn sau C-6
+- 2 file `.lock` rỗng trong `/opt/docker-stack/HGVM/Movie/data` trên home (tạo lúc B-5b, khoá của db-sync/data-sync):
+  GIỮ NGUYÊN – cron home dùng lại chúng (flock) sau C-6. Vô hại, không cần xoá.
+
 ## Sau C-6
-C-7 (≥ 1 ngày, đồng bộ ngược ổn): home auto_takeover=true (`sudo bash ~/hgvm-ha/c3/c3-home.sh takeover on`), sao lưu
+C-7 (≥ 1 ngày, đồng bộ ngược ổn): home auto_takeover=true (`sudo bash ~/hgvm-ha/c3/c3-home.sh takeover on` – lúc đó
+home là secondary nên lệnh này cần sửa điều kiện "brain/prio 50" trước khi dùng; Claude làm ở C-7). `auto_takeover` của
+.178 hiện `false` (P-1): khi .178 là đầu não giá trị này không tác dụng; nó chỉ có tác dụng khi lease thuộc home (vd sau
+khi chạy handback ngược hoặc home tự nhận quyền). C-7 bật `true` cho .178 cùng lúc với home (sửa /etc/hgvm-role.json .178
++ restart hgvm-role .178, sudo) để hai chiều đối xứng. Sao lưu
 hgvm.db .178 lên NAS. Thu hồi token worker khi cần (trên .178): `docker exec hgvm-movie python3 -m app.worker_api revoke home`.
