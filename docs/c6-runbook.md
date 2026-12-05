@@ -110,3 +110,8 @@ hgvm-tv còn HGVM_TV_MAIN=127.0.0.1 -> SAI; hgvm-gate còn 127.0.0.1 -> SAI. Ch�
 - [ ] Router: kiểm .244 (VIP) – NAT/hairpin/WAN pinning khi VIP ở .178 (nghi vấn tốc độ ngoài mạng: WAN pinning .244 hoặc Cloudflare proxy).
 - [ ] Đo tốc độ 4G trước/sau (mở app tới trang chủ; bấm phát tới hình đầu – cùng 1 phim remux + 1 tập VP9 transcode; 3 lần mỗi mục), kèm log máy chủ cùng phút.
 - [ ] Tốc độ qua hgvm-gate (userspace netstack): đo MB/s + byte đầu qua 10.77.173.220:8092 so LAN .243:8092 (261–269 MB/s, đo 05/12) – cần một peer NetBird (client tạm, người dùng duyệt) hoặc đo từ điện thoại. Peer ĐT Direct hay Relayed lúc xem: chưa xác định.
+- [ ] hgvm-videtect trên home (Whisper large-v3 CPU, 8 luồng, ~790% CPU, 05/12 15:38 load 10,5 / 78–86 °C): ghi kết quả vào
+  home data/vi-detect; SAU C-6 data-sync chỉ kéo .178 -> home nên kết quả mới KHÔNG tới web .178 (phí CPU, có thể bị ghi đè).
+  Đề xuất (chưa làm): dừng sau C-6 tới khi có đường đẩy kết quả lên đầu não, hoặc giảm 4 luồng + chỉ chạy đêm / chuyển GPU.
+- [ ] Giới hạn runner worker home (đề xuất 05/12, chưa làm): drop-in Nice=10, IOSchedulingClass=best-effort 7, CPUWeight=50,
+  CPUQuota=800%; giữ 2 khe YouTube (.211/.213).
