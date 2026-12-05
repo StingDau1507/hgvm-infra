@@ -177,6 +177,9 @@ hoàn toàn. Chỉ sử dụng dữ liệu từ xpen240, local."
   ⚠ VIỆC DỒN LẠI KHI NGƯỜI DÙNG VỀ NHÀ (C-6 chạy lúc người dùng ở ngoài): TV LAN .190, app NetBird + trình duyệt cổng 80,
   router/.244 (WAN pinning?), đo tốc độ 4G trước/sau, tốc độ qua hgvm-gate (userspace) – danh sách ở cuối docs/c6-runbook.md.
   hgvm-videtect (Whisper CPU trên home) ĐÃ DỪNG TAY 05/12 16:05 do quá nhiệt (97 °C) – KHÔNG bật lại khi chưa có kế hoạch.
+- C-6 LẦN 1 (05/12/2026): .178 LÀ ĐẦU NÃO từ 16:22 (lease 178 epoch 2). Web .178 treo ~8 phút lúc khởi động (nghi prewarm
+  59 kênh – vá src 179f1b8 CHƯA cài). Handback ngược 16:34 lỗi rsync 23 (file root:root) -> sửa data-sync --no-owner
+  --no-group (b228a4c). Runner home TẮT, chưa có worker. Chi tiết docs/c6-runbook.md "C-6 lần 1".
 - claude-tmux.service (05/12/2026, người dùng cài): /etc/systemd/system/claude-tmux.service ĐÃ enabled, CHƯA start – chạy
   từ lần khởi động sau: tmux phiên "claude" ở ~/hgvm-yt, `claude --continue || claude`, không bỏ qua xác nhận quyền.
   Dùng: `tmux attach -t claude`. Quay lại: sudo systemctl disable --now claude-tmux && sudo rm

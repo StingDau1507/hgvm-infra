@@ -116,6 +116,7 @@ pre() {  # chuẩn bị máy "sẵn sàng" giả
   setup 50 brain; echo '{"me": "home", "auto_takeover": false}' > "$T/etc/role.json"
   printf 'HGVM_WORKER_TOKEN=hw_x\n' > "$T/ha/worker.env"; chmod 600 "$T/ha/worker.env"
   installed
+  echo 'rsync -a --no-owner --no-group x' > "$T/ha/data-sync.sh"
   rm -rf "$T/data"; mkdir -p "$T/data/import/yt" "$T/data/import/fetch"
   echo '{"state": "idle", "external": false}' > "$T/data/import/status.json"
   echo '{"phase": "idle"}' > "$T/data/import/fetch/state.json"; echo '{"current": null}' > "$T/data/import/yt/state.json"
@@ -148,7 +149,9 @@ chk "exit 1, 6 SAI D-2/D-3" '[ "$rc" = 1 ] && [ "$(grep -cE "SAI  D-[23]" "$T/ou
 chk "KHÔNG in khoá bí mật trong Env" '! grep -q bimat "$T/out"'
 echo "Y. precheck D-2/D-3 đã sẵn sàng -> SẴN SÀNG"
 pre; rc=$(ROOT=0 HZ="$HZ0" run precheck); [ -n "${DBG:-}" ] && cat "$T/out"
-chk "exit 0, 7 ĐẠT D-2/D-3 + hgvm-tv" '[ "$rc" = 0 ] && [ "$(grep -cE "ĐẠT  D-[23]" "$T/out")" = 6 ] && grep -q "ĐẠT  hgvm-tv home đang chạy" "$T/out"'
+chk "exit 0, 7 ĐẠT D-2/D-3 + hgvm-tv + quay lại" '[ "$rc" = 0 ] && [ "$(grep -cE "ĐẠT  D-[23]" "$T/out")" = 6 ] && grep -q "ĐẠT  hgvm-tv home đang chạy" "$T/out"'
+echo "Z0. quay lại: data-sync.sh thiếu --no-owner -> SAI"
+pre; echo 'rsync -a x' > "$T/ha/data-sync.sh"; rc=$(ROOT=0 HZ="$HZ0" run precheck); chk "exit 1, nêu --no-owner" '[ "$rc" = 1 ] && grep -q "thiếu --no-owner --no-group" "$T/out"'
 echo "Z. hook đã cài lệch gói -> SAI"
 pre; echo "# sửa tay" >> "$T/hooks/brain"; rc=$(ROOT=0 HZ="$HZ0" run precheck); chk "exit 1, nêu brain" '[ "$rc" = 1 ] && grep -q "đã cài lệch gói: brain" "$T/out"'
 echo "D2. d2 (sudo) cài + sao lưu, không khởi động gì"

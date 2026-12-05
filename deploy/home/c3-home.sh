@@ -246,6 +246,12 @@ PY
   [[ "$c" == *'"ok":true'* || "$c" == *'"ok": true'* ]] && [[ "$c" != *standby* ]] && ok "D-3: 127.0.0.1:8093 -> web home (không dự phòng)" || no "D-3: 127.0.0.1:8093/healthz: ${c:-lỗi}"
   c=$("$CURL" -s -m 5 http://192.168.88.178:8090/healthz || true)
   [[ "$c" == *'"standby":true'* ]] && ok "D-3: web .178 mở 192.168.88.178:8090 (dự phòng – đúng trước C-6)" || no "D-3: 192.168.88.178:8090/healthz: ${c:-lỗi}"
+  # Đường QUAY LẠI (handback ngược, bài học 05/12/2026): home kéo data từ .178 bằng user vuminh -> rsync không đổi
+  # chủ/nhóm được file của root ở đích (mã 23 làm hỏng handback ngược). Cần --no-owner --no-group trong data-sync.sh đã cài.
+  DS=${C3_DATASYNC:-$HA/data-sync.sh}
+  grep -q -- '--no-owner --no-group' "$DS" 2>/dev/null && ok "quay lại: $DS có --no-owner --no-group" || no "quay lại: $DS thiếu --no-owner --no-group (handback ngược sẽ lỗi rsync 23)"
+  nn=$(cd "$DATA" 2>/dev/null && find subs import vi-detect tv-app -maxdepth 8 ! -name '*.log' ! -user "$(id -un)" 2>/dev/null | wc -l || true)
+  [ "${nn:-0}" = 0 ] || echo "  LƯU Ý quay lại: $nn file trong mục đồng bộ không thuộc $(id -un) (kể cả --no-owner, rsync không sửa được giờ/quyền của chúng) – xem: cd $DATA && find subs import vi-detect tv-app ! -name '*.log' ! -user $(id -un)"
   if [ $bad = 0 ] && [ $warn = 0 ]; then echo "KẾT QUẢ precheck: SẴN SÀNG"
   elif [ $bad = 0 ]; then echo "KẾT QUẢ precheck: CHỜ ($warn mục) – chạy lại sau ít phút"; exit 3
   else echo "KẾT QUẢ precheck: CHƯA SẴN SÀNG ($bad SAI, $warn CHỜ) – KHÔNG làm C-6"; exit 1; fi ;;

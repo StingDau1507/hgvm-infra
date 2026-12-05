@@ -133,3 +133,18 @@ hgvm-tv còn HGVM_TV_MAIN=127.0.0.1 -> SAI; hgvm-gate còn 127.0.0.1 -> SAI. Ch�
   đang nhập phim thì KHÔNG dừng.
 - [ ] Tản nhiệt home: sau khi dừng videtect (16:05) load ~1,8 mà CPU vẫn TB 75 °C (16:10–16:15, 21 mẫu, max 91, min 47 –
   nhảy rất nhanh 47↔91 trong 15 s). Kiểm quạt CPU/bụi/keo tản nhiệt, cảm biến (`sensors`, BIOS fan curve).
+
+## C-6 lần 1 – 05/12/2026 (người dùng ở ngoài, qua SSH Tailscale)
+- 16:19 bước 1 (runner home dừng êm, status idle). 16:21:50–16:22:14 bước 2 handback trên .178: exit 0, lease 178 epoch 2.
+- 16:22:54–16:31 web .178 TREO hai đợt (16:23:11–16:25:07, 16:26:03–16:30:34): healthz dồn hàng rồi trả cùng lúc = vòng
+  xử lý uvicorn bị chặn. Nghi: youtube.prewarm làm nóng 59 kênh x 3 tab yt-dlp cùng lúc (khởi động lạnh) giành GIL, trùng
+  quét nhanh + ảnh tập (521 s). VIP về home lúc web hỏng (chk_web), sang lại .178 khi web khoẻ. Bằng chứng ~/hang-web178-*/.
+  Bản vá (src 179f1b8, CHƯA cài): HGVM_YT_PREWARM_DELAY=240 s, HGVM_YT_PREWARM_PARALLEL=2.
+- 16:34 handback ngược trên home: exit 1 ở bước 3 – data-sync rsync mã 23 (chgrp file root:root
+  data/import/crontab-root.bak-20261122-235341 trên home); script tự quay lại, lease vẫn 178. Người dùng quyết: GIỮ .178
+  làm đầu não, runner home TẮT. Sửa: data-sync.sh --no-owner --no-group (b228a4c).
+- BÀI HỌC: đường quay lại (handback ngược) phải thử được TRƯỚC bước 2 ở lần C-6 sau: precheck home nay kiểm data-sync.sh có
+  --no-owner --no-group + liệt kê file trong mục đồng bộ không thuộc vuminh; khi .178 là đầu não chạy thêm trên home
+  `DRY=1 ~/hgvm-ha/data-sync.sh` (chỉ liệt kê) phải exit 0.
+- [ ] (dồn lại) home data/hgvm.db-wal (176 MB) + hgvm.db-shm sót từ 16:21:54 cạnh symlink hgvm.db: vô hại khi là symlink,
+  NGUY HIỂM nếu chép DB thật vào tên hgvm.db -> chuyển chỗ khi người dùng ở nhà hoặc khi container web home tạo lại.
