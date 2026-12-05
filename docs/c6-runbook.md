@@ -223,3 +223,18 @@ Tắt nhanh từng tính năng (vẫn image mới): HGVM_VAAPI_HWDEC=0 / HGVM_SA
   KHÔNG DÙNG cho tới khi sửa thành role-web.sh <vai trò> (chờ duyệt – việc trên home).
 - deploy/h1-home/{apply,rollback}-h1.sh (Caddy), c3-home.sh (hgvm-gate): compose up dịch vụ KHÁC web, không có cờ STANDBY – không ảnh hưởng.
 - deploy/role/role-web.sh: chỗ hợp lệ duy nhất (sha 795595df… = bản cài /usr/local/lib/hgvm-role).
+
+## Gói stream ĐÃ TRIỂN KHAI 05/12/2026 (20:44 tạo lại, 20:47:59 web đúng vai trò brain)
+- Image: hgvm-movie:178 = bf89729e0e32, hgvm-tv:178 = 79c4d49c9238 (src 19d8e2f: VAAPI giải mã + lùi CPU, giữ bản gốc
+  < 3000 kb/s, prewarm 179f1b8). Image cũ: hgvm-movie:178-pre-hw 8ced2c90e309, hgvm-tv:178-pre-hw 82ddb5fbdadc.
+- Sự cố: lệnh triển khai Claude đưa gọi `docker compose up` trực tiếp -> web STANDBY=1 trên đầu não (20:44–20:47, worker
+  API 503). Sửa: `role-web.sh brain` (20:47:59). Quy tắc mới ở mục "QUY TẮC tạo lại container web/tv".
+- Theo dõi 15 phút (56 mẫu, 20:49–21:03): 0 SAI; healthz chậm nhất 0,2 s; worker API 401; runner home ≤ 3 s; prewarm
+  bắt đầu +257 s, 2 kênh/phút. VP9 S01E05 máy thật 20:55 (-hwaccel vaapi): đoạn đầu 2,0 s (trước 2,8–3,1), đoạn 2 2,36 s
+  (trước 3,6–4,3), nhịp 0,35–0,45 s/đoạn (trước 0,6–0,7). HDR tone-map/AV1 vẫn CPU; karaoke remux (cả ĐT tiết kiệm 4G).
+- maint off ~21:10 (người dùng). Phát hiện: 2 kênh "Topic" không có tab videos -> prewarm thử lại MỖI PHÚT (6 lượt YouTube/
+  phút, chiếm cả 2 chỗ) – đề xuất hoãn kênh lỗi 6 h (chờ duyệt).
+- DB: bản chụp đầu tiên lên NAS 21:09 `.hgvm-backup/db-snapshots/hgvm-20261205-210904-vuminh-youtube.db.gz` (76 MB,
+  scripts/db-snapshot.sh). Sao lưu ĐỊNH KỲ: chưa cài (phải xong trước C-7).
+- Nhiệt home: 71–85 °C trước đây là lúc runner nhập phim (1 nhân nóng), không phải tản nhiệt kém -> ưu tiên thấp.
+- Log docker .178 < 1 MB; giới hạn log Caddy làm cùng lần sửa compose sau.

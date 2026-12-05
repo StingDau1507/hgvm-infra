@@ -180,6 +180,13 @@ hoàn toàn. Chỉ sử dụng dữ liệu từ xpen240, local."
 - C-6 LẦN 1 (05/12/2026): .178 LÀ ĐẦU NÃO từ 16:22 (lease 178 epoch 2). Web .178 treo ~8 phút lúc khởi động (nghi prewarm
   59 kênh – vá src 179f1b8 CHƯA cài). Handback ngược 16:34 lỗi rsync 23 (file root:root) -> sửa data-sync --no-owner
   --no-group (b228a4c). Runner home TẮT, chưa có worker. Chi tiết docs/c6-runbook.md "C-6 lần 1".
+- GÓI STREAM ĐÃ TRIỂN KHAI 05/12/2026 20:47 trên .178: hgvm-movie:178 bf89729e0e32 / hgvm-tv:178 79c4d49c9238 (src 19d8e2f:
+  VAAPI giải mã h264/hevc/vp9 + lùi CPU, giữ bản gốc < 3000 kb/s, prewarm hoãn 240 s/2 kênh). Lùi: tag *-pre-hw. VP9 đoạn
+  đầu 2,8–3,1 -> 2,0 s. ⚠ Web/TV .178 CHỈ tạo lại bằng `role-web.sh <vai trò>` và `tv-run.sh` – KHÔNG `docker compose up`
+  trực tiếp (20:44 lỡ ra STANDBY=1 trên đầu não); sau mỗi lần tạo lại kiểm HGVM_STANDBY/SCHEDULER + image. Compose home
+  mặc định STANDBY=0 -> deploy/rollback-code-home.sh (H-3) KHÔNG DÙNG khi home là secondary (chờ sửa).
+  Sửa A (app ĐT 0.9.20/35, TV 1.8.4/45 gửi `start`; src fc07aa3): build chỉ-build trên home deploy/home/apk/ – CHƯA phát hành.
+  Bản chụp DB đầu tiên lên NAS 21:09 (.hgvm-backup/db-snapshots/); sao lưu định kỳ CHƯA cài (trước C-7). Chi tiết c6-runbook.
 - claude-tmux.service (05/12/2026, người dùng cài): /etc/systemd/system/claude-tmux.service ĐÃ enabled, CHƯA start – chạy
   từ lần khởi động sau: tmux phiên "claude" ở ~/hgvm-yt, `claude --continue || claude`, không bỏ qua xác nhận quyền.
   Dùng: `tmux attach -t claude`. Quay lại: sudo systemctl disable --now claude-tmux && sudo rm
