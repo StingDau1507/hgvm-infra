@@ -171,3 +171,16 @@ Còn thiếu (chưa sửa, chờ duyệt):
 - Gói stream (src 19d8e2f, gồm prewarm 179f1b8): giải mã VAAPI + đường lùi CPU, phát gốc khi bitrate ≤ 3000 kb/s.
   Image thử hgvm-movie:178-hw / hgvm-tv:178-hw – CHƯA triển khai. Đo: VP9 1080p 1,9 -> 1,2 s, VP9 720p 1,85 -> 0,9 s,
   HEVC10 2,1 -> 1,0 s, karaoke ĐT 4G transcode -> remux 0,14 s; AV1 giữ CPU; đường lùi thật (ép AV1) chạy lại CPU +3,3 s.
+
+### Đo 4G/Wi‑Fi 18:42–18:47 và quyết định 05/12/2026 ~20:40
+- .190 = điện thoại S25 Ultra trên Wi‑Fi (không phải TV; TV = 192.168.40.80). Điện thoại 4G đi NetBird **Relayed** (relay trên home),
+  đường hầm dựng khi mở app (không nằm trên đường bấm phát).
+- VP9 7–9 s: (a) giải mã CPU + tua trong file 6,6 h; (b) app lấy vị trí xem tiếp lúc nạp màn hình, không gửi `start` -> máy chủ
+  cắt từ đoạn khác đoạn app xin -> chạy lại ffmpeg (+2,8–3 s, 4/6 lượt). Karaoke 4G chậm hơn Wi‑Fi ~2 s = tải đoạn đầu 3,2 MB.
+- QUYẾT: (1) triển khai gói stream (VAAPI + lùi CPU, giữ bản gốc < 3000 kb/s, prewarm 179f1b8) tối 05/12; (2) sửa A (app gửi
+  `start`, lấy vị trí mới lúc bấm) – CHỈ chuẩn bị APK, chưa phát hành; (3) B (đoạn remux đầu ngắn) và C (gzip m3u8) – đợt sau;
+  (4) đồng bộ ảnh định kỳ – chưa duyệt.
+- Ưu tiên THẤP (ghi lại, chưa làm):
+  - hgvm-tv: bấm dừng khi app còn xin đoạn -> `FileNotFoundError .../eN/out.mp4` (500 + traceback trong log). Vô hại với người
+    xem; nên trả 410/404 lặng lẽ khi phiên đã dừng.
+  - `--proxy-headers`: KHÔNG bật; ghi IP thật vào log app (IP đã đúng trong DB plays/audit).
