@@ -20,7 +20,7 @@ else
   flock -n 9 || { echo "$(date '+%F %T') đang có lần đồng bộ khác – bỏ qua"; exit 0; }
 fi
 holds_vip() { ip -4 -br addr show | grep -qw "$VIP"; }
-[ "${FORCE:-0}" = 1 ] || { holds_vip && { echo "$(date '+%F %T') .178 đang giữ VIP – NGỪNG đồng bộ"; exit 0; }; }
+[ "${FORCE:-0}" = 1 ] || { holds_vip && { echo "$(date '+%F %T') $(hostname) đang giữ VIP – NGỪNG đồng bộ"; exit 0; }; }
 # đang là ĐẦU NÃO (hgvm-role) -> bản này là bản gốc, tuyệt đối không kéo đè
 is_brain() { grep -q '"role": *"brain"' "$STATE" 2>/dev/null; }
 is_brain && { echo "$(date '+%F %T') máy này đang là ĐẦU NÃO – không kéo DB"; exit $([ "${FORCE:-0}" = 1 ] && echo 1 || echo 0); }

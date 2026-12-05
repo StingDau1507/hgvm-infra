@@ -1,7 +1,7 @@
 # GĐ C – chuyển đầu não sang .178 (có đường quay lại) – ĐÃ DUYỆT 05/12/2026, làm TỪNG BƯỚC
 
 ĐÃ LÀM: C-0 (src 25a6928), C-1, C-2 bước 1/2/4/5, C-3a (05/12). Tiếp: C-3b, C-3c chờ duyệt TỪNG bước.
-ĐÃ KIỂM 05/12/2026 (chỉ đọc) – "gate" cổng 51000: thực ra là hgvm_server (/opt/docker-stack/HGVM/backend.py, FastAPI, demo
+~~PHẢI XONG TRƯỚC C-6~~ XONG (người dùng xác nhận 05/12). ĐÃ KIỂM 05/12/2026 (chỉ đọc) – "gate" cổng 51000: thực ra là hgvm_server (/opt/docker-stack/HGVM/backend.py, FastAPI, demo
 cũ), KHÔNG phải container hgvm-gate (đó là bộ chuyển tiếp NetBird, mạng host). backend.py KHÔNG quyết định gì theo IP: chỉ
 cookie phiên (SessionMiddleware) + X-Forwarded-Host trong /verify (Caddy forward_auth tự gửi). IP khách chỉ dùng để GHI
 lịch sử xem (X-Forwarded-For trước, không có mới dùng IP kết nối) – .178 gửi XFF = IP khách thật như home. -> KHÔNG cần sửa.
@@ -101,3 +101,15 @@ Quay lại C-3a: `git -C ~/hgvm-yt revert <commit>` (db-sync.sh về bản cũ) 
    (để .178 kéo data của home lúc handback C-6 và khi home là đầu não).
 4. Home crontab: */5 db-sync.sh rồi data-sync.sh -> tự BỎ QUA khi home là đầu não (như bây giờ); chỉ chạy sau handback.
 Kiểm: từ home chạy tay -> "máy này là ĐẦU NÃO – không kéo"; từ home ssh bằng khoá mới -> .178 từ chối (chưa brain).
+
+## C-3b + C-3c – ĐÃ DUYỆT 05/12/2026 – thứ tự làm (người dùng chạy MỘT dòng mỗi bước, báo kết quả rồi mới sang bước sau)
+B-0 (.178): chép gói c3-<commit>.tgz sang home, giải nén ~/hgvm-ha/c3/ (chưa đổi gì đang chạy).
+B-1 (home): c3-home.sh keys -> gửi 3 khoá công khai; Claude thêm 3 dòng authorized_keys trên .178 (from=.242,.243, restrict):
+     dbsync178 -> ~/hgvm-ha/db-export.sh ; datasync178 -> ~/hgvm-ha/data-export.sh ; hgvmctl178 -> /usr/local/lib/hgvm-role/hgvm-ctl.sh
+B-2 (home): c3-home.sh test-keys (lần đầu chấp nhận khoá máy .178 – so dấu vân tay).
+B-3 (home): c3-home.sh export (sao lưu db-export.sh.bak-<giờ>) -> CHỜ ≥ 1 chu kỳ 5 phút, Claude kiểm db-sync.log .178.
+B-4 (.178 + home): Claude tạo ~/.ssh/id_ed25519_datasync trên .178; người dùng thêm 1 dòng (echo >> authorized_keys) trên home;
+     Claude thử DRY=1 data-sync từ .178.
+B-5 (home): c3-home.sh sync (chạy thử: phải BỎ QUA vì home là đầu não/giữ VIP).
+B-6 (home): c3-home.sh cron -> sau 5 phút kiểm ~/hgvm-ha/db-sync.log trên home: "giữ VIP – NGỪNG" (bỏ qua đúng).
+C-1 (home, sudo): sudo bash ~/hgvm-ha/c3/c3-home.sh handback.   C-2 (.178, sudo): cài hgvm-handback.sh mới cho .178.

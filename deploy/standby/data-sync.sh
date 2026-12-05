@@ -23,6 +23,7 @@ src=(); for i in $ITEMS; do src+=(":$i"); done
 src[0]="vuminh@$SRC${src[0]}"
 t0=$(date +%s)
 # --ignore-missing-args: mục chưa có ở đầu não (vd import/ trước lần đầu) không làm lỗi cả lượt
-"$RSYNC" -a --ignore-missing-args --exclude='*.tmp' --exclude='.*.tmp' --timeout=120 \
+DRYF=(); [ "${DRY:-0}" = 1 ] && DRYF=(--dry-run --stats)     # DRY=1: chỉ liệt kê, không ghi
+"$RSYNC" -a "${DRYF[@]}" --ignore-missing-args --exclude='*.tmp' --exclude='.*.tmp' --timeout=120 \
   -e "ssh -T -i $KEY -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=10" "${src[@]}" "$DATA/"
 echo "$(date '+%F %T') data ok trong $(( $(date +%s) - t0 ))s"

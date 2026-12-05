@@ -19,10 +19,14 @@ X
 #!/bin/sh
 echo run >> $T/db.log; [ -f $T/db_fail ] && exit 1; exit 0
 X
-  chmod +x $T/src $T/dbsync
+  cat > $T/datasync <<X
+#!/bin/sh
+echo run >> $T/data.log; [ -f $T/data_fail ] && exit 1; exit 0
+X
+  chmod +x $T/src $T/dbsync $T/datasync
   # "daemon" giả: lease về 178 thì ghi state brain
   ( for i in $(seq 1 40); do grep -q '"holder": "178"' $T/lease/lease.json 2>/dev/null && echo '{"role": "brain"}' > $T/run/state.json; sleep 0.25; done ) &
-  export CFG=$T/cfg.json ROLE="python3 $RP --config $T/cfg.json" DB_SYNC=$T/dbsync SRC_CTL=$T/src STATE=$T/run/state.json WAIT=8
+  export CFG=$T/cfg.json ROLE="python3 $RP --config $T/cfg.json" DB_SYNC=$T/dbsync DATA_SYNC=$T/datasync SRC_CTL=$T/src STATE=$T/run/state.json WAIT=8
 }
 holder() { python3 -c "import json;d=json.load(open('$T/lease/lease.json'));print(d['holder'],d['epoch'])"; }
 
@@ -32,7 +36,14 @@ check "exit 0" "[ $rc = 0 ]"
 check "lease -> 178 epoch 6" "[ \"\$(holder)\" = '178 6' ]"
 check "thứ tự máy nguồn: status, maint-on, freeze, maint-off" "[ \"\$(tr '\n' ' ' < $T/src.log)\" = 'status maint-on freeze maint-off ' ]"
 check "kéo DB 1 lần" "[ \$(wc -l < $T/db.log) = 1 ]"
+check "kéo data 1 lần (sau DB)" "[ \$(wc -l < $T/data.log) = 1 ]"
 check "bảo trì máy này đã tắt" "[ ! -f $T/run/maintenance ]"
+
+echo "B2. kéo data lỗi -> quay lại, không đổi lease"; setup home; touch $T/data_fail
+bash $HB > $T/out 2>&1; rc=$?
+check "exit 1" "[ $rc = 1 ]"
+check "lease giữ home epoch 5" "[ \"\$(holder)\" = 'home 5' ]"
+check "máy nguồn được mở băng + tắt bảo trì" "grep -q unfreeze $T/src.log && grep -q maint-off $T/src.log"
 
 echo "B. kéo DB lỗi -> quay lại, không đổi lease"; setup home; touch $T/db_fail
 bash $HB > $T/out 2>&1; rc=$?

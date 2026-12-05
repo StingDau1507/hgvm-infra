@@ -28,6 +28,11 @@ hoàn toàn. Chỉ sử dụng dữ liệu từ xpen240, local."
 - Không tạo phiên/token trong DB thật của web phim. Không tìm kiếm mật khẩu/khoá. Không gửi thông tin cá nhân ra dịch vụ ngoài.
 - Giữ nguyên tắc tải YouTube cũ: thành viên chọn, admin duyệt; bị chặn bot thì nghỉ 30 phút.
 
+## Việc bảo mật để sau (người dùng ghi 05/12/2026 – CHƯA làm, chỉ làm khi có đợt dọn bảo mật)
+- vuminh-home /opt/docker-stack/HGVM/backend.py (hgvm_server, cổng 51000 – đăng nhập/forward_auth cho nas240/250, home.*):
+  khoá ký phiên (SessionMiddleware secret_key) và mã băm mật khẩu USERS nằm cứng trong mã -> chuyển ra file/biến môi
+  trường ngoài mã và ĐỔI khoá + mật khẩu. Không in các giá trị này.
+
 ## Việc cần người dùng quyết (kế hoạch mục 4)
 1. Đăng nhập: ĐÃ QUYẾT 04/12/2026 – **dùng chung tài khoản HGVM**. Hướng lâu dài: có thể chuyển cả phần phim sang hệ này.
    Website ưu tiên chạy ở .242 hoặc .243; máy Ubuntu đó tắt thì chạy ở .178 (dự phòng) → .178 phải đăng nhập được
@@ -133,10 +138,13 @@ hoàn toàn. Chỉ sử dụng dữ liệu từ xpen240, local."
   C-2 (bước 1,2,4,5) XONG 05/12/2026: compose .178 thêm /cloud/* (rclone ro .178, D1) + HGVM_CLOUD_AUTO/BACKLOG/
   YT_TRANSPORT=api/WORKER_CHANNELS (chỉ tác dụng khi brain – đã xác minh trong mã), image mới, vẫn standby. Image cũ
   hgvm-movie:178-pre-c2. Telegram token/chat đã có trong DB settings (ưu tiên hơn env) -> hgvm-brain.env không bắt buộc.
-  Gate/XFF ĐÃ KIỂM 05/12 (chỉ đọc): cổng 51000 = hgvm_server (HGVM/backend.py), chỉ xét cookie phiên + X-Forwarded-Host,
-  không theo IP -> không cần sửa. C-3a XONG 05/12/2026: db-export (chỉ khi brain), data-export (rrsync -ro, danh sách),
+  ~~Gate/XFF – phải xong trước C-6~~ XONG 05/12 (người dùng xác nhận): cổng 51000 = hgvm_server (HGVM/backend.py), chỉ
+  xét cookie phiên + X-Forwarded-Host, không theo IP -> không cần sửa. C-3a XONG 05/12/2026: db-export (chỉ khi brain), data-export (rrsync -ro, danh sách),
   db-sync tham số theo máy + sao lưu file thật lần đầu, data-sync (không --delete); tests/test_sync_export.sh 28 đạt;
-  ~/hgvm-ha/{db,data}-export.sh trên .178, chưa có dòng authorized_keys. C-3b/C-3c chờ duyệt từng bước (docs/gd-c-plan.md).
+  ~/hgvm-ha/{db,data}-export.sh trên .178, chưa có dòng authorized_keys. C-3b + C-3c ĐÃ DUYỆT 05/12/2026: gói deploy/home/make-c3-bundle.sh -> ~/hgvm-ha/c3/ trên home,
+  từng bước `bash ~/hgvm-ha/c3/c3-home.sh keys|test-keys|export|sync|cron`, `sudo ... handback` (người dùng chạy, MỘT dòng/bước,
+  chờ báo kết quả). Điều kiện: sao lưu db-export cũ có giờ + lệnh quay lại; sau khi thay chờ ≥1 chu kỳ 5 phút kiểm
+  db-sync.log .178 rồi mới sang bước kế. hgvm-handback.sh nay chạy cả 2 chiều theo hostname + bước kéo data (17 test).
 - claude-tmux.service (05/12/2026, người dùng cài): /etc/systemd/system/claude-tmux.service ĐÃ enabled, CHƯA start – chạy
   từ lần khởi động sau: tmux phiên "claude" ở ~/hgvm-yt, `claude --continue || claude`, không bỏ qua xác nhận quyền.
   Dùng: `tmux attach -t claude`. Quay lại: sudo systemctl disable --now claude-tmux && sudo rm
