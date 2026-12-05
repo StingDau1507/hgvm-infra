@@ -164,7 +164,8 @@ hoàn toàn. Chỉ sử dụng dữ liệu từ xpen240, local."
   home) CHẶN C-6 -> D-1…D-3 trước. Quyết định 05/12: D-2 = bộ chuyển tiếp .243:8092 -> .178:8092 trên home trong C-6
   (không đổi app; app -> .244:8092 + luật router IoT để GĐ D); D-3 = mở web .178 ra 192.168.88.178:8090 (chỉ .242/.243
   nếu dễ, không thì LAN). D-1a XONG (654cac9/b2e8d9a): image hgvm-tv:178 build từ kho (Dockerfile.tv), tv-run.sh,
-  role-tv.sh (chỉ khi có /etc/hgvm-role/tv.env). D-1b (thử bản sao DB) đã duyệt, chờ lệnh; D-1c/D-1d (PAT mới) chờ duyệt.
+  role-tv.sh (chỉ khi có /etc/hgvm-role/tv.env). D-1b XONG 12/12 (test-tv-d1.sh, cách ly). D-1c XONG 12:35 (hook TV trên
+  .178, sao lưu bak-d1c-20261205-123342; .178 lên brain -> tự chạy hgvm-tv :8092). Còn: D-1d (PAT NetBird mới), D-2/D-3.
 - claude-tmux.service (05/12/2026, người dùng cài): /etc/systemd/system/claude-tmux.service ĐÃ enabled, CHƯA start – chạy
   từ lần khởi động sau: tmux phiên "claude" ở ~/hgvm-yt, `claude --continue || claude`, không bỏ qua xác nhận quyền.
   Dùng: `tmux attach -t claude`. Quay lại: sudo systemctl disable --now claude-tmux && sudo rm
