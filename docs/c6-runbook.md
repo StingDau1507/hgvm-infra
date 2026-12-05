@@ -105,7 +105,7 @@ hgvm-tv còn HGVM_TV_MAIN=127.0.0.1 -> SAI; hgvm-gate còn 127.0.0.1 -> SAI. Ch�
   không container nào tạo lại). P-5 XONG 14:28 (hgvm-fwd bảng brain, hgvm-tv giữ nguyên). precheck home 14:28: chỉ còn SAI D-3 gate (P-6).
 
 ## Việc dồn lại – làm khi người dùng VỀ NHÀ (quyết định 05/12/2026 ~15:10: C-6 chạy khi người dùng ở ngoài, chỉ qua terminal Tailscale)
-- [ ] TV LAN .190: xem 1 phim qua .243:8092 (sau C-6 đi hgvm-fwd http+ -> hgvm-tv .178), tiến độ xem ghi vào DB .178, log hgvm-tv .178 thấy IP .190 (không phải .243).
+- [ ] TV LAN (192.168.40.80 – không phải .190): xem 1 phim qua .243:8092 (sau C-6 đi hgvm-fwd http+ -> hgvm-tv .178), tiến độ xem ghi vào DB .178, log hgvm-tv .178 thấy IP .190 (không phải .243).
 - [ ] App ĐT qua NetBird (4G): đăng nhập, phát 1 phim remux + 1 phim transcode; trình duyệt http://10.77.173.220/ (cổng 80 -> hgvm-fwd 8093 -> web; CHƯA có client thật nào thử đường này).
 - [ ] Router: kiểm .244 (VIP) – NAT/hairpin/WAN pinning khi VIP ở .178 (nghi vấn tốc độ ngoài mạng: WAN pinning .244 hoặc Cloudflare proxy).
 - [ ] Đo tốc độ 4G trước/sau (mở app tới trang chủ; bấm phát tới hình đầu – cùng 1 phim remux + 1 tập VP9 transcode; 3 lần mỗi mục), kèm log máy chủ cùng phút.
@@ -148,3 +148,19 @@ hgvm-tv còn HGVM_TV_MAIN=127.0.0.1 -> SAI; hgvm-gate còn 127.0.0.1 -> SAI. Ch�
   `DRY=1 ~/hgvm-ha/data-sync.sh` (chỉ liệt kê) phải exit 0.
 - [ ] (dồn lại) home data/hgvm.db-wal (176 MB) + hgvm.db-shm sót từ 16:21:54 cạnh symlink hgvm.db: vô hại khi là symlink,
   NGUY HIỂM nếu chép DB thật vào tên hgvm.db -> chuyển chỗ khi người dùng ở nhà hoặc khi container web home tạo lại.
+
+## Sau C-6 lần 1 – kết quả thử ở nhà (05/12/2026 18:00–18:15)
+C-6 ĐẠT VỀ CHỨC NĂNG: web .178 (trình duyệt trong nhà, Quản trị), app ĐT qua NetBird 4G, TV LAN; IP thật ghi đúng trong DB
+(plays/sessions: ĐT 10.77.205.102, TV 192.168.40.80, PC 192.168.88.70). hgvm-fwd thêm ~1 ms, phát dần (không gom).
+- TV THẬT là **192.168.40.80** (XGIMI ELFIN, dải IoT 192.168.40.0/24), không phải .190 – sửa mọi chỗ ghi .190.
+Còn thiếu (chưa sửa, chờ duyệt):
+- [ ] POSTER: 10 phim thêm 14:18–16:19 (lúc home còn đầu não) + ảnh tập của 5 bộ – ảnh chỉ ở home cache/images
+  (home 21.858 thư mục, .178 20.400; .178 chỉ chép 1 lần ngày 04/12). Không có cơ chế tự tạo lại (path_for chỉ 404;
+  scanner bỏ qua khi marker local: không đổi) – ghi chú "tự tạo lại" trong data-export.sh SAI. Phim nhập sau 16:22 thì
+  đầu não .178 tự lưu ảnh (đã thấy m_H48iFbcx8N). Cần: kéo bù 1 lần + đưa cache/images vào data-sync (cả hai chiều).
+- [ ] HIỆU NĂNG TRANSCODE: app giải mã bằng CPU rồi hwupload, chỉ mã hoá VAAPI. Thử VP9 1080p: giải mã CPU 2,3 s tới đoạn
+  đầu, 13 s CPU/30 s video; giải mã VAAPI 1,0–1,3 s, ~1 s CPU. Đề xuất -hwaccel vaapi (trừ HDR tone-map/AV1) – chưa vá.
+- [ ] App ĐT: "Tiết kiệm dữ liệu 4G" (mặc định BẬT) gửi maxh=720 khi 4G -> karaoke 1080p bị transcode thay vì remux.
+- [ ] Log uvicorn (web + hgvm-tv) chỉ thấy IP proxy (172.18.0.3 / .243); app vẫn ghi IP thật vào DB. --proxy-headers đổi
+  request.client cho toàn app -> phải thử với security.client_ip trước; ưu tiên ghi IP thật trong log ứng dụng.
+- [ ] Web .178 chậm 1–2 s mỗi ~60 s (scheduler) – bản vá prewarm src 179f1b8 chưa cài.

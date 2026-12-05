@@ -174,7 +174,7 @@ hoàn toàn. Chỉ sử dụng dữ liệu từ xpen240, local."
   tin proxy .242/.243. P-1…P-5 XONG 05/12 (P-4 sao lưu home /usr/local/lib/hgvm-role/bak-d2-20261205-141921; P-5 hgvm-fwd
   chạy 14:28, quay lại `bash /usr/local/lib/hgvm-role/fwd-run.sh stop`). P-6 XONG 14:33:15 (gate 80 -> 127.0.0.1:8093, sao lưu
   /opt/docker-stack/netbird/docker-compose.yml.bak-d3-20261205-143314). P-7: app ĐT qua NetBird 8092 đạt (14:35, IP 10.77.x).
-  ⚠ VIỆC DỒN LẠI KHI NGƯỜI DÙNG VỀ NHÀ (C-6 chạy lúc người dùng ở ngoài): TV LAN .190, app NetBird + trình duyệt cổng 80,
+  ⚠ VIỆC DỒN LẠI KHI NGƯỜI DÙNG VỀ NHÀ (C-6 chạy lúc người dùng ở ngoài): TV LAN (192.168.40.80 – không phải .190), app NetBird + trình duyệt cổng 80,
   router/.244 (WAN pinning?), đo tốc độ 4G trước/sau, tốc độ qua hgvm-gate (userspace) – danh sách ở cuối docs/c6-runbook.md.
   hgvm-videtect (Whisper CPU trên home) ĐÃ DỪNG TAY 05/12 16:05 do quá nhiệt (97 °C) – KHÔNG bật lại khi chưa có kế hoạch.
 - C-6 LẦN 1 (05/12/2026): .178 LÀ ĐẦU NÃO từ 16:22 (lease 178 epoch 2). Web .178 treo ~8 phút lúc khởi động (nghi prewarm
