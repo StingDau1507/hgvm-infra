@@ -238,3 +238,27 @@ Tắt nhanh từng tính năng (vẫn image mới): HGVM_VAAPI_HWDEC=0 / HGVM_SA
   scripts/db-snapshot.sh). Sao lưu ĐỊNH KỲ: chưa cài (phải xong trước C-7).
 - Nhiệt home: 71–85 °C trước đây là lúc runner nhập phim (1 nhân nóng), không phải tản nhiệt kém -> ưu tiên thấp.
 - Log docker .178 < 1 MB; giới hạn log Caddy làm cùng lần sửa compose sau.
+
+## Sửa A – APK ĐÃ PHÁT HÀNH trên .178 (05/12/2026)
+- Điện thoại 0.9.20 / versionCode 35 (sha b918d8b8…c89) lúc 21:59:54; TV 1.8.4 / versionCode 45 (sha 25d30138…9c7) lúc 22:14:14.
+  Thư mục phục vụ: .178 ~/hgvm-data/tv-app/ (hgvm-tv /data/tv-app). data-sync home kéo tv-app về
+  /opt/docker-stack/HGVM/Movie/data/tv-app/ mỗi 5 phút (không xoá). Đã thử: OPPO (Wi‑Fi, adb), TV XGIMI (adb), S25 (4G, tự cập nhật).
+- Bản cũ giữ ở .178 ~/hgvm-ha/: hgvm-phone-0.9.19.apk (5b36a5d7…), phone-0.9.19.json, hgvm-tv-1.8.3.apk (0b22be7a…),
+  app-1.8.3.json (da8a0765…). Bản mới: ~/hgvm-ha/hgvm-phone-0.9.20.apk, hgvm-tv-1.8.4.apk.
+- LÙI (.178, mỗi dòng một lệnh) – chỉ NGỪNG mời cập nhật; máy đã lên bản mới giữ nguyên:
+  `cd ~/hgvm-data/tv-app`
+  TV: `cp -p ~/hgvm-ha/hgvm-tv-1.8.3.apk hgvm-tv.apk.tmp` -> `mv hgvm-tv.apk.tmp hgvm-tv.apk` -> `cp -p ~/hgvm-ha/app-1.8.3.json app.json`
+  ĐT: `cp -p ~/hgvm-ha/hgvm-phone-0.9.19.apk hgvm-phone.apk.tmp` -> `mv hgvm-phone.apk.tmp hgvm-phone.apk` -> `cp -p ~/hgvm-ha/phone-0.9.19.json phone.json`
+  Kiểm: `curl -s http://127.0.0.1:8092/tv/app` (44/1.8.3), `curl -s http://127.0.0.1:8092/phone/app` (34/0.9.19). Home tự kéo bản cũ ở lượt data-sync sau.
+- Đưa MỘT thiết bị về bản cũ: versionCode cũ thấp hơn -> phải GỠ rồi cài lại (MẤT đăng nhập):
+  `adb -s <thiết bị> uninstall vn.hgvm.tv` + `adb -s <thiết bị> install ~/hgvm-ha/hgvm-tv-1.8.3.apk` (ĐT: vn.hgvm.phone / hgvm-phone-0.9.19.apk).
+
+## C-9 ngày thử TẮT home – app ĐT/TV/Windows KHÔNG được kiểm (ghi 05/12/2026)
+- App ĐT ghi cứng `Conn.HOME = http://192.168.88.243:8092` (Net.kt); app TV mặc định `SERVER_URL` .243:8092 (đổi được trong
+  Cài đặt TV); app Windows tải/kết nối qua .243:8092 + NetBird. .243 = home -> home tắt thì:
+  - ĐT ở nhà: thăm dò .243/healthz hỏng -> app coi là "ở ngoài" -> dựng đường hầm NetBird -> NetBird server + hgvm-gate
+    ở home -> HỎNG. ĐT ở ngoài (4G): HỎNG (NetBird ở home).
+  - TV (IoT 192.168.40.x) -> .243:8092 HỎNG. (.244:8092 trả lời từ LAN 192.168.88.x – thử 05/12 22:15 từ .178 và home,
+    200; từ dải IoT CHƯA thử, cần luật router 192.168.40.0/24 -> .244:8092 – việc của người dùng, checklist GĐ D.)
+- => Ngày thử C-9 chỉ kiểm WEB (trình duyệt LAN qua phim.* -> .244) + YouTube/tải/Telegram. Phần app làm ở GĐ D
+  (đổi địa chỉ app sang danh sách có dự phòng .244 -> .243 + chuyển NetBird/gate sang .178).
