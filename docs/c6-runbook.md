@@ -262,3 +262,70 @@ Tắt nhanh từng tính năng (vẫn image mới): HGVM_VAAPI_HWDEC=0 / HGVM_SA
     200; từ dải IoT CHƯA thử, cần luật router 192.168.40.0/24 -> .244:8092 – việc của người dùng, checklist GĐ D.)
 - => Ngày thử C-9 chỉ kiểm WEB (trình duyệt LAN qua phim.* -> .244) + YouTube/tải/Telegram. Phần app làm ở GĐ D
   (đổi địa chỉ app sang danh sách có dự phòng .244 -> .243 + chuyển NetBird/gate sang .178).
+
+## M1 – app ĐT 0.9.21 (36): build thử, CHƯA cài/phát hành (05/12/2026)
+- Mã: src nhánh `app-m1` 06c4211 (mục Phim/YouTube nhớ lựa chọn; HOMES=[.244, .243]; token chỉ .244/.243/LOCAL). Gói:
+  kho hạ tầng nhánh `app-m1` cbdafaf – `bash ~/hgvm-yt/deploy/home/apk/make-apk-m1.sh` (.178) -> ~/hgvm-ha/apk-m1.tgz ->
+  home `~/hgvm-ha/apk-m1/apk-build-only.sh phone` (không ghi data/tv-app, phone.json, app.json).
+- LÙI build (home): `rm -rf ~/hgvm-ha/apk-m1 ~/hgvm-ha/apk-m1.tgz` – không ảnh hưởng gì đang chạy.
+- LÙI máy đã cài thử (OPPO): 0.9.21 -> 0.9.20 có versionCode thấp hơn -> PHẢI GỠ rồi cài lại (MẤT đăng nhập):
+  `adb -s <OPPO> uninstall vn.hgvm.phone` + `adb -s <OPPO> install <đường dẫn>/hgvm-phone-0.9.20.apk`
+  (.178 ~/hgvm-ha/hgvm-phone-0.9.20.apk; home ~/hgvm-ha/apk-a/build-20261205-211853/out/hgvm-phone-0.9.20.apk). Đăng nhập lại.
+- ⚠ Kho hạ tầng ~/hgvm-yt đang ở nhánh `app-m1` (chỉ khác master 2 script apk; tệp cron giống hệt). Xong M1 -> gộp vào master
+  hoặc `git checkout master` (hỏi trước).
+- LỖI M1 lần 1 (05/12 ~22:45, build 20261205-223149, sha b0ff7a60…): OPPO luôn chọn .243 – network_security_config.xml
+  app ĐT chỉ cho HTTP tới 127.0.0.1 và .243 -> Android chặn yêu cầu tới .244 trong app (không ra mạng, không log),
+  pickHome coi là "không trả lời". Mạng không lỗi (Chrome OPPO mở .244:8092/healthz = ok). Test M1 khi đó chỉ kiểm mã Kotlin.
+  Sửa: src 85854f3 (thêm 192.168.88.244, giữ mặc định cấm). Bản build lỗi: XOÁ sau khi build mới đạt
+  (`rm -rf ~/hgvm-ha/apk-m1/build-20261205-223149` trên home); OPPO đang cài bản đó -> cài đè bản mới (cùng 0.9.21/36: `adb install -r`).
+- Bổ sung M1 (05/12, yêu cầu người dùng): chọn Phim thì chỉ hiện phim (bỏ hàng/thẻ YouTube: trang chủ, hero, Xem tiếp, Tìm kiếm,
+  Danh sách, Xem tất cả – lọc ở app, máy chủ không đổi), chọn YouTube thì chỉ hiện YouTube (src 081754c).
+- ⚠ QUY TẮC: mọi địa chỉ máy chủ MỚI trong app (điện thoại VÀ TV) phải có test kiểm network_security_config.xml cho phép
+  HTTP tới đúng địa chỉ đó (và không mở thêm) – như tests/test_app_m1.py::test_cleartext_allows_every_home. App TV hiện cho
+  phép HTTP mọi nơi (base-config true): M2 thu hẹp + thêm test. Việc M2 (TV): token so tiền tố chuỗi, địa chỉ mặc định .243.
+
+## Gói ổn định (05/12/2026 đêm) – web .178 đứng -> chk_web lỗi -> VIP chuyển máy. CHƯA TRIỂN KHAI
+Nguyên nhân (đo trên bản sao DB /srv/yt/tmp/ondinh, container tạm, NAS ro):
+- Web = 1 tiến trình uvicorn; handler async gọi db.x() TRÊN vòng sự kiện, busy_timeout 30 s -> khi luồng nền giữ khoá ghi,
+  MỌI request (kể cả /healthz) đứng. /healthz tự nó không đụng DB.
+- (a) chỉ mục cloud (12 giờ/lần, 11:08/23:08): 1 giao dịch DELETE cả nguồn + INSERT lại; cloud_names thiếu chỉ mục item_id ->
+  CASCADE quét cả bảng: TV1K giữ khoá 13,5 s, LTTA_Meback ~60 s -> 23:10:38 "database is locked" (quét + worker API 500).
+- (b) quét nhanh TOÀN thư viện sau MỖI phim nhập xong (importer._watch): substr(rel_path,…) không dùng chỉ mục ->
+  514 s/lượt, các lượt nối nhau (22:33→23:10) = 1 luồng 100% CPU liên tục.
+- 19:27–19:36 (VIP sang home 19:31:45–19:36:51): log web mất; cùng loại (runner nhập liên tục). 16:22–16:32: prewarm (đã vá).
+Mã: src nhánh `on-dinh` 8f1e9f8 (từ master fc07aa3; phần máy chủ = 19d8e2f đang chạy):
+(b) truy vấn khoảng (walk 514 s -> 14,8 s); (a) chỉ mục cloud_names_item (migration 26) + so khác biệt lô 200, nghỉ 0,05 s
+(luồng ghi khác chờ tối đa 46 ms, 0 locked); (c) worker last_seen ghi ≤ 1 lần/30 s; (d) app/loopwatch.py: vòng đứng ≥ 1 s ->
+WARNING "vòng sự kiện đứng" + ngăn xếp; /healthz (LAN) có lag_ms/max_lag_ms/stalls. tests/test_stability.py 12 (có repro);
+toàn bộ 366 đạt, 5 lỗi có sẵn. (e) nới chk_web: KHÔNG trong gói này (phân tích + duyệt riêng). Không cài py-spy.
+TV (hgvm-tv) không dùng mã đã sửa -> KHÔNG build lại/không tạo lại TV trong gói này.
+Rủi ro: migration 26 thêm chỉ mục (IF NOT EXISTS, 0,02 s); image cũ vẫn chạy với DB user_version 26 (SCHEMA[26:] rỗng) ->
+lùi KHÔNG cần đụng DB. home (secondary, mã cũ) nhận DB v26 qua db-sync: không ảnh hưởng.
+
+### Lịch đề xuất sáng 06/12 (sau kiểm sao lưu 04:17, TRƯỚC 11:08) – .178, vuminh, chờ duyệt TỪNG bước
+0. Build (không đụng container đang chạy): `git -C ~/hgvm-yt/src checkout on-dinh` ;
+   `docker build -q -t hgvm-movie:178-od --label hgvm.src=8f1e9f8 ~/hgvm-yt/src` (Claude kiểm label + test trong image).
+1. `python3 /usr/local/lib/hgvm-role/hgvm_role.py --config /etc/hgvm-role.json maint on 15m`
+2. `docker tag hgvm-movie:178 hgvm-movie:178-pre-od`   (= bf89729e0e32)
+3. `docker tag hgvm-movie:178-od hgvm-movie:178`
+4. `bash /usr/local/lib/hgvm-role/role-web.sh brain`   (in `web: brain (HGVM_STANDBY=0) health=healthy`)
+5. Kiểm: STANDBY=0 SCHEDULER=1, image = 178-od, `sqlite3 -readonly ~/hgvm-data/hgvm.db 'pragma user_version'` = 26,
+   healthz LAN có lag_ms. Theo dõi 15 phút (healthz mỗi 2 s, log "vòng sự kiện đứng"), rồi `... maint off`.
+6. (tuỳ chọn, duyệt riêng) chạy "làm mới chỉ mục cloud" trong Quản trị lúc đang theo dõi thay vì chờ 11:08.
+Lùi: `... maint on 15m` ; `docker tag hgvm-movie:178-pre-od hgvm-movie:178` ; `bash /usr/local/lib/hgvm-role/role-web.sh brain` ;
+kiểm STANDBY/SCHEDULER/image ; `... maint off`. Chỉ mục cloud_names_item giữ lại (vô hại).
+
+### Điều kiện C-7 (người dùng chấp nhận 05/12/2026) – đồng hồ tính từ lúc gói ổn định chạy (bước 4)
+24 giờ LIÊN TỤC: không `VRRP_Script(chk_web) failed` (.178), không "Entering BACKUP" (.178), không "database is locked"
+(log web), healthz p99 < 1 s (đo 10 phút mỗi 2 giờ); cộng các điều kiện cũ (lease, sao lưu NAS, runner, nhiệt, nhật ký).
+Runner nhập trên home: người dùng DỪNG trong lúc chờ gói (hàng đợi giữ nguyên) -> bật lại sau khi gói chạy ổn ≥ 1 giờ
+(để đồng hồ C-7 có cả tải thật).
+
+### App 0.9.21 (cập nhật 05/12 đêm)
+src app-m1 86d664b: + hàng "Xem tiếp" ở mục Video (thẻ video của hàng continue /api/home), Y0: mục YouTube hiển thị "Video",
+bỏ YtLogo và chữ "YouTube" trong giao diện. Gói ~/hgvm-ha/apk-m1.tgz sha 3d935c62…, base.sha khớp cây home (8 tệp, kiểm
+chỉ đọc). Vẫn 0.9.21/36. CHƯA build/cài/phát hành.
+- Nhánh kho src (05/12 đêm): `~/hgvm-yt/src` ĐANG ở `on-dinh` (cho Bước 0 build gói ổn định). Mã app 0.9.21 ở nhánh `app-m1`
+  (86d664b). SAU khi gói ổn định triển khai xong + ổn: hỏi người dùng rồi mới gộp `on-dinh` và `app-m1` vào master
+  (hoặc `git -C ~/hgvm-yt/src checkout master`). Kho hạ tầng `~/hgvm-yt` đang ở nhánh `app-m1` (master dd01abf) – gộp/chuyển cũng hỏi trước.
+- Runner nhập trên home: người dùng ĐÃ DỪNG (05/12 đêm), giữ dừng tới khi gói ổn định chạy ổn ≥ 1 giờ; người dùng quyết bật lại.
