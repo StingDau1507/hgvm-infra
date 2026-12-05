@@ -17,9 +17,10 @@ cat > "$T/bin/docker" <<'X'
 #!/bin/sh
 case "$1" in
   inspect) case "$*" in
-      *hgvm-tv*State.Running*) [ -n "${TVENV:-}" ] && echo true || exit 1; exit 0;;
-      *hgvm-tv*) [ -n "${TVENV:-}" ] && printf "HGVM_SECRET_KEY=bimat123\nTZ=x\n%s\n" "$TVENV"; exit 0;;
-      *hgvm-gate*) [ -n "${GWENV:-}" ] && echo "$GWENV"; exit 0;; esac
+      *hgvm-tv*State.Running*) echo "${TVRUN-true}"; exit 0;;
+      *hgvm-fwd*) echo "${FWDM-true 127.0.0.1:8093=127.0.0.1:8090}"; exit 0;;
+      *hgvm-gate*Status*) echo "running StartedAt=x"; exit 0;;
+      *hgvm-gate*) printf "HGVM_SECRET_KEY=bimat123\nNB_SETUP_KEY=bimat456\n%s\n" "${GWENV-HGVM_FORWARDS=8092=http://127.0.0.1:8092,80=http://127.0.0.1:8093}"; exit 0;; esac
     if [ "${RECREATE:-0}" = 1 ] && grep -q restart "$T_LOG" 2>/dev/null; then echo "id2 2026-12-05T11:00:00Z"; else echo "id1 2026-12-05T08:00:00Z"; fi ;;
   exec) shift 2; case "$*" in
       *"-m app.worker_api create home"*) echo "$*" >> "$T_LOG"; [ "${TOKFAIL:-0}" = 1 ] && exit 1; echo "hw_ABCDEFGHIJKLMNOPQRSTUVWXYZabcdef0123456789" ;;
@@ -32,6 +33,8 @@ X
 cat > "$T/bin/curl" <<'X'
 #!/bin/sh
 case "$*" in
+  *127.0.0.1:8093/healthz*) echo "${C8093-{\"ok\":true}}"; exit 0;;
+  *192.168.88.178:8090/healthz*) echo "${C8090-{\"ok\":true,\"standby\":true}}"; exit 0;;
   *api/worker/hello*) case "$*" in *:192.168.88.244*) printf "${C244:-401}";; *:192.168.88.178*) printf "${C178:-503}";; esac; exit 0;;
 esac
 if [ -n "${HZ:-}" ]; then echo "$HZ"; else echo '{"ok":true,"sessions":0,"scan":true}'; fi
@@ -45,6 +48,10 @@ cat > "$T/bin/ssh" <<'X'
 echo "{\"host\": \"vuminh-youtube\", \"role\": \"${R178:-secondary}\"}"
 X
 chmod +x "$T/bin/"*
+RR=$(cd "$(dirname "$0")/.." && pwd)
+mkdir -p "$T/pkg/hooks"; cp "$RR"/deploy/role/{role-tv.sh,fwd-run.sh,hgvm-fwd.py,hgvm-ctl.sh,tv-home.env} "$T/pkg/"; cp "$RR"/deploy/role/hooks/* "$T/pkg/hooks/"
+cp "$RR/deploy/home/runner-worker.conf" "$T/pkg/"
+installed() { rm -rf "$T/lib" "$T/hooks"; mkdir -p "$T/lib" "$T/hooks"; cp "$T"/pkg/{role-tv.sh,fwd-run.sh,hgvm-fwd.py,hgvm-ctl.sh} "$T/lib/"; cp "$T"/pkg/hooks/* "$T/hooks/"; cp "$T/pkg/tv-home.env" "$T/etc/tv.env"; }
 setup() {  # $1 prio ; $2 role
   rm -rf "$T/run" "$T/etc" "$T/ha"; mkdir -p "$T/run" "$T/etc" "$T/ha"; : > "$T/log"
   echo "$1" > "$T/run/prio"
@@ -56,6 +63,7 @@ run() {  # $@ lệnh con
   env C3_HOST="$(hostname)" T_LOG="$T/log" C3_RUN="$T/run" C3_ROLE_JSON="$T/etc/role.json" C3_HA="$T/ha" C3_DOCKER="$T/bin/docker" \
     C3_SYSTEMCTL="$T/bin/systemctl" C3_CURL="$T/bin/curl" C3_SETTLE=0 C3_WAIT=5 C3_ROOT_OK="${ROOT:-1}" \
     C3_IP="$T/bin/ip" C3_SSH="$T/bin/ssh" C3_DATA="$T/data" C3_SKIP_LIB=1 C3_PEER_HOST=vuminh-youtube \
+    C3_OWN= C3_PKG="$T/pkg" C3_LIB="$T/lib" C3_HOOKS="$T/hooks" C3_TV_ENV="$T/etc/tv.env" \
     bash "$S" "$@" > "$T/out" 2>&1; echo $?
 }
 J() { python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['auto_takeover'])" "$T/etc/role.json"; }
@@ -107,6 +115,7 @@ setup 50 brain; rc=$(ROOT=1 run token); [ "$(id -u)" = 0 ] && chk "(bỏ qua khi
 pre() {  # chuẩn bị máy "sẵn sàng" giả
   setup 50 brain; echo '{"me": "home", "auto_takeover": false}' > "$T/etc/role.json"
   printf 'HGVM_WORKER_TOKEN=hw_x\n' > "$T/ha/worker.env"; chmod 600 "$T/ha/worker.env"
+  installed
   rm -rf "$T/data"; mkdir -p "$T/data/import/yt" "$T/data/import/fetch"
   echo '{"state": "idle", "external": false}' > "$T/data/import/status.json"
   echo '{"phase": "idle"}' > "$T/data/import/fetch/state.json"; echo '{"current": null}' > "$T/data/import/yt/state.json"
@@ -132,8 +141,29 @@ pre; rc=$(ROOT=1 run precheck); [ "$(id -u)" = 0 ] && chk "(bỏ qua khi root)" 
 [ -n "${DBG:-}" ] && cat "$T/out"
 echo "W. precheck NX1 – .178 trả 403 (luật IP) -> SAI"
 pre; rc=$(ROOT=0 HZ="$HZ0" C178=403 run precheck); chk "exit 1 + nêu 403" '[ "$rc" = 1 ] && grep -q "192.168.88.178: 403" "$T/out"'
-echo "X. precheck NX2 – hgvm-tv còn ghi DB home, gate vào 127.0.0.1 -> 2 SAI"
-pre; rc=$(ROOT=0 HZ="$HZ0" TVENV="HGVM_TV_MAIN=http://127.0.0.1:8090" GWENV="HGVM_FORWARDS=8092=http://127.0.0.1:8092,80=http://127.0.0.1:8090" run precheck)
-[ -n "${DBG:-}" ] && cat "$T/out"; chk "exit 1, 2 SAI NX2" '[ "$rc" = 1 ] && [ "$(grep -c "SAI  NX2" "$T/out")" = 2 ]'
-chk "KHÔNG in khoá bí mật trong Env" '! grep -q bimat123 "$T/out"'
+echo "X. precheck D-2/D-3 chưa làm (như home hôm nay): 5 SAI D-2/D-3, không in khoá"
+pre; rm -f "$T/etc/tv.env" "$T/lib/role-tv.sh"; rc=$(ROOT=0 HZ="$HZ0" FWDM= GWENV="HGVM_FORWARDS=8092=http://127.0.0.1:8092,80=http://127.0.0.1:8090" C8093= C8090= run precheck)
+[ -n "${DBG:-}" ] && cat "$T/out"
+chk "exit 1, 6 SAI D-2/D-3" '[ "$rc" = 1 ] && [ "$(grep -cE "SAI  D-[23]" "$T/out")" = 6 ]'
+chk "KHÔNG in khoá bí mật trong Env" '! grep -q bimat "$T/out"'
+echo "Y. precheck D-2/D-3 đã sẵn sàng -> SẴN SÀNG"
+pre; rc=$(ROOT=0 HZ="$HZ0" run precheck); [ -n "${DBG:-}" ] && cat "$T/out"
+chk "exit 0, 7 ĐẠT D-2/D-3 + hgvm-tv" '[ "$rc" = 0 ] && [ "$(grep -cE "ĐẠT  D-[23]" "$T/out")" = 6 ] && grep -q "ĐẠT  hgvm-tv home đang chạy" "$T/out"'
+echo "Z. hook đã cài lệch gói -> SAI"
+pre; echo "# sửa tay" >> "$T/hooks/brain"; rc=$(ROOT=0 HZ="$HZ0" run precheck); chk "exit 1, nêu brain" '[ "$rc" = 1 ] && grep -q "đã cài lệch gói: brain" "$T/out"'
+echo "D2. d2 (sudo) cài + sao lưu, không khởi động gì"
+pre; rm -rf "$T/lib" "$T/hooks"; mkdir -p "$T/lib" "$T/hooks"; printf '#!/bin/sh\nexec cu brain\n' > "$T/hooks/brain"; for h in secondary fenced; do printf '#!/bin/sh\nexec cu %s\n' $h > "$T/hooks/$h"; done
+echo cu > "$T/lib/hgvm-ctl.sh"; rm -f "$T/etc/tv.env"
+rc=$(run d2); [ -n "${DBG:-}" ] && cat "$T/out"
+chk "exit 0, đã cài = gói" '[ "$rc" = 0 ] && cmp -s "$T/lib/role-tv.sh" "$T/pkg/role-tv.sh" && cmp -s "$T/hooks/brain" "$T/pkg/hooks/brain" && cmp -s "$T/etc/tv.env" "$T/pkg/tv-home.env"'
+chk "sao lưu hook cũ + hgvm-ctl cũ, ghi file mới" 'B=$(ls -d "$T"/lib/bak-d2-*); grep -q "exec cu brain" "$B/hooks/brain" && grep -q cu "$B/hgvm-ctl.sh" && grep -q "role-tv.sh" "$B/MOI.txt"'
+chk "in lệnh quay lại; không gọi docker/systemctl" 'grep -q "Quay lại: sudo cp -p" "$T/out" && [ ! -s "$T/log" ]'
+rc=$(ROOT=0 run d2); chk "d2 không sudo -> từ chối" '[ "$rc" = 1 ]'
+echo "D3. d3-gate"
+mkdir -p "$T/gate"; printf 'services:\n  hgvm-gate:\n    environment:\n      - HGVM_FORWARDS=8092=http://127.0.0.1:8092,80=http://127.0.0.1:8090\n' > "$T/gate/docker-compose.yml"
+g() { env C3_GATE_DIR="$T/gate" C3_GATE_WAIT=0 "$@"; }
+rc=$(FWDM= ROOT=0 C3_GATE_DIR="$T/gate" C3_GATE_WAIT=0 run d3-gate); chk "fwd chưa chạy -> DỪNG, compose nguyên" '[ "$rc" = 1 ] && grep -q "80=http://127.0.0.1:8090" "$T/gate/docker-compose.yml" && ! ls "$T"/gate/*.bak-d3-* 2>/dev/null'
+rc=$(ROOT=0 C3_GATE_DIR="$T/gate" C3_GATE_WAIT=0 run d3-gate); [ -n "${DBG:-}" ] && cat "$T/out"
+chk "đổi đúng dòng 80 -> 8093, sao lưu, in quay lại" '[ "$rc" = 0 ] && grep -q "80=http://127.0.0.1:8093" "$T/gate/docker-compose.yml" && ls "$T"/gate/docker-compose.yml.bak-d3-* >/dev/null && grep -q "Quay lại: cp -p" "$T/out"'
+chk "không in khoá của gate" '! grep -q bimat "$T/out"'
 echo "KẾT QUẢ: $pass đạt, $fail hỏng"; [ $fail = 0 ]

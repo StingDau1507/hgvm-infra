@@ -8,6 +8,9 @@
 #   handback  : (sudo) cài hgvm-handback.sh vào /usr/local/lib/hgvm-role (để sau C-6 trả quyền ngược được)
 #   takeover off|on : (sudo, C-4/C-7) đặt auto_takeover trong /etc/hgvm-role.json (sao lưu có giờ, kiểm JSON), restart
 #               hgvm-role, xác minh: vẫn brain/prio 50, healthz ok không standby, container web KHÔNG bị tạo lại
+#   d2        : (sudo, D-2) cài role-tv/fwd-run/hgvm-fwd/hgvm-ctl/hook/tv.env (sao lưu có giờ). KHÔNG khởi động gì.
+#   d2-fwd    : (D-2) bật hgvm-fwd bảng brain (127.0.0.1:8093 -> web home). hgvm-tv home đang chạy thì giữ nguyên.
+#   d3-gate   : (D-3) hgvm-gate cổng 80 -> 127.0.0.1:8093 (qua hgvm-fwd): sao lưu compose, tạo lại container gate.
 #   precheck  : (C-6 bước 0, CHỈ ĐỌC) kiểm điều kiện trước handback -> "SẴN SÀNG" / "CHƯA SẴN SÀNG" + lý do
 #   token     : (C-5a) tạo worker "home" trong DB đầu não (home) -> ghi THẲNG ~/hgvm-ha/worker.env (600), không in token
 set -euo pipefail
@@ -16,7 +19,7 @@ D=$(cd "$(dirname "$0")" && pwd); HA=${C3_HA:-/home/vuminh/hgvm-ha}; TS=$(date +
 [ "$(hostname)" = "${C3_HOST:-vuminh-home}" ] || { echo "chỉ chạy trên vuminh-home"; exit 1; }
 RJ=${C3_ROLE_JSON:-/etc/hgvm-role.json}; RUN=${C3_RUN:-/run/hgvm-role}; DOCKER=${C3_DOCKER:-docker}
 SYSTEMCTL=${C3_SYSTEMCTL:-systemctl}; CURL=${C3_CURL:-curl}; SETTLE=${C3_SETTLE:-25}; WAITMAX=${C3_WAIT:-90}
-DATA=${C3_DATA:-/opt/docker-stack/HGVM/Movie/data}; IPCMD=${C3_IP:-ip}
+DATA=${C3_DATA:-/opt/docker-stack/HGVM/Movie/data}; IPCMD=${C3_IP:-ip}; PKG=${C3_PKG:-$D}   # PKG: thư mục gói (~/hgvm-ha/c3)
 is_root() { [ "$(id -u)" = 0 ] || [ "${C3_ROOT_OK:-0}" = 1 ]; }
 SSH=${C3_SSH:-ssh}; KEYSCAN=${C3_KEYSCAN:-ssh-keyscan}; P=${C3_PEER:-192.168.88.178}; PEER_HOST=${C3_PEER_HOST:-vuminh-youtube}
 KEYS="dbsync178 datasync178 hgvmctl178"
@@ -130,6 +133,50 @@ PY
   if [ "$before" = "$after" ]; then echo "container web KHÔNG bị tạo lại (StartedAt giữ nguyên)"; else echo "CẢNH BÁO: container web đã khởi động lại ($before -> $after)"; bad=1; fi
   echo "Quay lại: sudo cp -p $RJ.bak-role-$TS $RJ && sudo systemctl restart hgvm-role"
   [ $bad = 0 ] && echo "KẾT QUẢ takeover $2: ĐẠT" || { echo "KẾT QUẢ takeover $2: CÓ MỤC SAI – báo Claude"; exit 1; } ;;
+d2)
+  is_root || { echo "bước này cần sudo"; exit 1; }
+  OWN=${C3_OWN--o root -g root}
+  LIB=${C3_LIB:-/usr/local/lib/hgvm-role}; HK=${C3_HOOKS:-/etc/hgvm-role/hooks}; TE=${C3_TV_ENV:-/etc/hgvm-role/tv.env}
+  for f in role-tv.sh fwd-run.sh hgvm-fwd.py hgvm-ctl.sh tv-home.env hooks/brain hooks/secondary hooks/fenced; do
+    [ -f "$PKG/$f" ] || { echo "gói thiếu $D/$f – DỪNG"; exit 1; }; done
+  B=$LIB/bak-d2-$TS; mkdir -p "$B/hooks"
+  for f in "$LIB/role-tv.sh" "$LIB/fwd-run.sh" "$LIB/hgvm-fwd.py" "$LIB/hgvm-ctl.sh" "$TE"; do [ -e "$f" ] && cp -p "$f" "$B/" || echo "(chưa có $f)" >> "$B/MOI.txt"; done
+  cp -p "$HK/brain" "$HK/secondary" "$HK/fenced" "$B/hooks/"
+  install -m 0755 $OWN "$PKG/role-tv.sh" "$PKG/fwd-run.sh" "$PKG/hgvm-fwd.py" "$PKG/hgvm-ctl.sh" "$LIB/"
+  install -m 0755 $OWN "$PKG/hooks/brain" "$PKG/hooks/secondary" "$PKG/hooks/fenced" "$HK/"
+  install -m 0644 $OWN "$PKG/tv-home.env" "$TE"
+  for f in role-tv.sh fwd-run.sh hgvm-ctl.sh; do bash -n "$LIB/$f" || { echo "cú pháp lỗi $f"; exit 1; }; done
+  for f in brain secondary fenced; do sh -n "$HK/$f" || { echo "cú pháp lỗi hook $f"; exit 1; }; done
+  python3 -m py_compile "$LIB/hgvm-fwd.py" && rm -rf "$LIB/__pycache__"
+  sha256sum "$LIB/role-tv.sh" "$LIB/fwd-run.sh" "$LIB/hgvm-fwd.py" "$LIB/hgvm-ctl.sh" "$HK/brain" "$HK/secondary" "$HK/fenced" "$TE"
+  echo "Sao lưu: $B (file mới chưa có trước: $(cat "$B/MOI.txt" 2>/dev/null | tr '\n' ' '))"
+  echo "Quay lại: sudo cp -p $B/hooks/brain $B/hooks/secondary $B/hooks/fenced $HK/ && sudo cp -p $B/hgvm-ctl.sh $LIB/ && sudo rm -f $LIB/role-tv.sh $LIB/fwd-run.sh $LIB/hgvm-fwd.py $TE"
+  echo "KHÔNG khởi động gì; vai trò không đổi. Bước sau: bash ~/hgvm-ha/c3/c3-home.sh d2-fwd" ;;
+d2-fwd)
+  [ "$(id -u)" != 0 ] || { echo "KHÔNG dùng sudo cho bước này"; exit 1; }
+  grep -q '"role": *"brain"' "$RUN/state.json" || { echo "home không phải brain – DỪNG"; exit 1; }
+  LIB=${C3_LIB:-/usr/local/lib/hgvm-role}
+  "${C3_ROLETV:-$LIB/role-tv.sh}" brain
+  echo "hgvm-fwd: $("$DOCKER" inspect hgvm-fwd --format '{{.State.Running}} {{index .Config.Labels "hgvm.fwd"}}' 2>/dev/null)"
+  echo "qua 127.0.0.1:8093: $("$CURL" -s -m 5 http://127.0.0.1:8093/healthz || echo lỗi)"
+  echo "hgvm-tv home: $("$DOCKER" inspect hgvm-tv --format '{{.State.Running}} StartedAt={{.State.StartedAt}}' 2>/dev/null)"
+  echo "Quay lại: bash $LIB/fwd-run.sh stop  (gate CHƯA đổi nên chưa ai dùng hgvm-fwd)" ;;
+d3-gate)
+  [ "$(id -u)" != 0 ] || { echo "KHÔNG dùng sudo cho bước này"; exit 1; }
+  G=${C3_GATE_DIR:-/opt/docker-stack/netbird}; Y=$G/docker-compose.yml
+  OLD='HGVM_FORWARDS=8092=http://127.0.0.1:8092,80=http://127.0.0.1:8090'; NEW='HGVM_FORWARDS=8092=http://127.0.0.1:8092,80=http://127.0.0.1:8093'
+  [ "$("$DOCKER" inspect hgvm-fwd --format '{{.State.Running}} {{index .Config.Labels "hgvm.fwd"}}' 2>/dev/null)" = "true 127.0.0.1:8093=127.0.0.1:8090" ] \
+    || { echo "hgvm-fwd chưa chạy bảng brain – làm d2-fwd trước; DỪNG"; exit 1; }
+  c=$("$CURL" -s -m 5 http://127.0.0.1:8093/healthz || true); [[ "$c" == *'"ok":true'* ]] || { echo "127.0.0.1:8093 không tới web home ($c) – DỪNG"; exit 1; }
+  [ "$(grep -c -- "- $OLD$" "$Y")" = 1 ] || { grep -q -- "- $NEW$" "$Y" && echo "compose đã là bản mới" || { echo "không thấy đúng 1 dòng HGVM_FORWARDS cũ trong $Y – DỪNG"; exit 1; }; }
+  cp -p "$Y" "$Y.bak-d3-$TS"
+  sed -i "s|- $OLD\$|- $NEW|" "$Y"
+  diff "$Y.bak-d3-$TS" "$Y" || true
+  (cd "$G" && "$DOCKER" compose up -d --no-deps hgvm-gate)
+  sleep "${C3_GATE_WAIT:-8}"
+  echo "gate: $("$DOCKER" inspect hgvm-gate --format '{{.State.Status}} StartedAt={{.State.StartedAt}}') $("$DOCKER" inspect hgvm-gate --format '{{range .Config.Env}}{{println .}}{{end}}' | grep -m1 '^HGVM_FORWARDS=')"
+  echo "log gate 30 s: $("$DOCKER" logs --since 30s hgvm-gate 2>&1 | grep -ciE "error|fail|panic" || true) dòng lỗi (không in nội dung)"
+  echo "Quay lại: cp -p $Y.bak-d3-$TS $Y && (cd $G && docker compose up -d --no-deps hgvm-gate)" ;;
 precheck)
   [ "$(id -u)" != 0 ] || { echo "KHÔNG dùng sudo cho bước này"; exit 1; }
   bad=0; warn=0
@@ -181,18 +228,24 @@ PY
     c=$("$CURL" -sk -m 8 -o /dev/null -w '%{http_code}' --resolve "phim.hgvm.io.vn:443:$1" -X POST -H 'Content-Type: application/json' -d '{}' https://phim.hgvm.io.vn/api/worker/hello || true)
     [ "$c" = "$2" ] && ok "worker API từ home -> $1: $c" || no "worker API từ home -> $1: $c (mong $2; 403 = luật IP chặn)"
   done
-  # NX2: app ĐT/TV. hgvm-tv ghi THẲNG DB home + gọi web home; hgvm-gate chuyển NetBird vào 127.0.0.1 -> sau C-6 hỏng.
-  # chỉ lấy ĐÚNG biến HGVM_TV_MAIN (Env có khoá bí mật – không in dòng nào khác)
-  tvm="$("$DOCKER" inspect hgvm-tv --format '{{.State.Running}}' 2>/dev/null || echo absent) $("$DOCKER" inspect hgvm-tv --format '{{range .Config.Env}}{{println .}}{{end}}' 2>/dev/null | grep -m1 '^HGVM_TV_MAIN=' || true)"
-  case "$tvm" in
-    true*HGVM_TV_MAIN=http://127.0.0.1:*) no "NX2: hgvm-tv chạy trên home, ghi DB home, gọi web home (127.0.0.1) – phải chuyển trước C-6 (D-1…D-3)" ;;
-    *) ok "NX2: hgvm-tv không còn dựa vào web/DB home ($tvm)" ;;
-  esac
+  # NX2 -> D-2/D-3 SẴN SÀNG (hôm nay home brain): hook TV + bộ chuyển tiếp đã cài, fwd chạy bảng BRAIN, gate cổng 80 đi qua
+  # fwd (127.0.0.1:8093), hgvm-tv home vẫn chạy, web .178 mở .178:8090. Sau C-6 hook secondary tự đổi sang .178.
+  TE=${C3_TV_ENV:-/etc/hgvm-role/tv.env}; LIB=${C3_LIB:-/usr/local/lib/hgvm-role}; HK=${C3_HOOKS:-/etc/hgvm-role/hooks}
+  FB=127.0.0.1:8093=127.0.0.1:8090; FS=0.0.0.0:8092=192.168.88.178:8092,127.0.0.1:8093=192.168.88.178:8090
+  if grep -qx "HGVM_FWD_BRAIN=$FB" "$TE" 2>/dev/null && grep -qx "HGVM_FWD_SECONDARY=$FS" "$TE" && grep -q '^HGVM_TV_RUN=/opt/docker-stack/HGVM/Movie/tvsvc/run.sh$' "$TE"; then ok "D-2: $TE đúng mẫu (TV home + bảng chuyển tiếp)"; else no "D-2: $TE thiếu/sai (cài tv-home.env)"; fi
+  lech=""; for p in "$LIB/role-tv.sh $PKG/role-tv.sh" "$LIB/fwd-run.sh $PKG/fwd-run.sh" "$LIB/hgvm-fwd.py $PKG/hgvm-fwd.py" "$LIB/hgvm-ctl.sh $PKG/hgvm-ctl.sh" \
+                    "$HK/brain $PKG/hooks/brain" "$HK/secondary $PKG/hooks/secondary" "$HK/fenced $PKG/hooks/fenced"; do
+    set -- $p; [ "$(sha256sum < "$1" 2>/dev/null)" = "$(sha256sum < "$2" 2>/dev/null)" ] || lech="$lech ${1##*/}"; done
+  [ -z "$lech" ] && ok "D-2: role-tv/fwd-run/hgvm-fwd/hgvm-ctl/hook đã cài = gói" || no "D-2: đã cài lệch gói:$lech"
+  fm=$("$DOCKER" inspect hgvm-fwd --format '{{.State.Running}} {{index .Config.Labels "hgvm.fwd"}}' 2>/dev/null || true)
+  [ "$fm" = "true $FB" ] && ok "D-2: hgvm-fwd chạy bảng brain ($FB)" || no "D-2: hgvm-fwd: '${fm:-không có}' (mong 'true $FB')"
+  [ "$("$DOCKER" inspect hgvm-tv --format '{{.State.Running}}' 2>/dev/null || true)" = true ] && ok "hgvm-tv home đang chạy (dừng tự động khi home thành secondary)" || no "hgvm-tv home không chạy"
   gw=$("$DOCKER" inspect hgvm-gate --format '{{range .Config.Env}}{{println .}}{{end}}' 2>/dev/null | grep -m1 '^HGVM_FORWARDS=' || true)
-  case "$gw" in
-    *127.0.0.1*) no "NX2: hgvm-gate chuyển vào 127.0.0.1 của home ($gw) – sửa trước C-6" ;;
-    *) ok "NX2: hgvm-gate ${gw:-không chạy}" ;;
-  esac
+  [ "$gw" = "HGVM_FORWARDS=8092=http://127.0.0.1:8092,80=http://127.0.0.1:8093" ] && ok "D-3: hgvm-gate 80 -> 127.0.0.1:8093 (qua hgvm-fwd)" || no "D-3: hgvm-gate ${gw:-không chạy} (mong 80=http://127.0.0.1:8093)"
+  c=$("$CURL" -s -m 5 http://127.0.0.1:8093/healthz || true)
+  [[ "$c" == *'"ok":true'* || "$c" == *'"ok": true'* ]] && [[ "$c" != *standby* ]] && ok "D-3: 127.0.0.1:8093 -> web home (không dự phòng)" || no "D-3: 127.0.0.1:8093/healthz: ${c:-lỗi}"
+  c=$("$CURL" -s -m 5 http://192.168.88.178:8090/healthz || true)
+  [[ "$c" == *'"standby":true'* ]] && ok "D-3: web .178 mở 192.168.88.178:8090 (dự phòng – đúng trước C-6)" || no "D-3: 192.168.88.178:8090/healthz: ${c:-lỗi}"
   if [ $bad = 0 ] && [ $warn = 0 ]; then echo "KẾT QUẢ precheck: SẴN SÀNG"
   elif [ $bad = 0 ]; then echo "KẾT QUẢ precheck: CHỜ ($warn mục) – chạy lại sau ít phút"; exit 3
   else echo "KẾT QUẢ precheck: CHƯA SẴN SÀNG ($bad SAI, $warn CHỜ) – KHÔNG làm C-6"; exit 1; fi ;;

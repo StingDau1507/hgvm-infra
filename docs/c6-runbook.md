@@ -5,6 +5,21 @@ Tổng thời gian dự kiến: ~25–35 phút (chuẩn bị 10, chuyển quyề
 Ảnh hưởng: **chặn ghi ~3–5 phút** (đăng nhập/xem vẫn được, không lưu tiến độ xem, không duyệt/quản trị), **luồng phát
 ngắt 2 lần** (web home chuyển dự phòng ~20 s; web .178 khởi động lại + VIP sang .178 ~20–60 s).
 
+## Chuẩn bị D-2/D-3 TRƯỚC giờ hẹn (mỗi bước người dùng duyệt, MỘT dòng)
+Thiết kế (05/12): gate KHÔNG trỏ cứng sang .178 – nó trỏ vào bộ chuyển tiếp hgvm-fwd trên home (127.0.0.1:8093 cho cổng 80;
+8092 giữ 127.0.0.1:8092), hook vai trò của home đổi bảng chuyển tiếp: home brain -> 8093 tới web home, hgvm-tv home chạy;
+home secondary -> dừng hgvm-tv home, fwd 0.0.0.0:8092 + 127.0.0.1:8093 tới .178 (8092 TV, 8090 web). Nhờ vậy: gate đổi MỘT
+lần trước C-6 (không đổi hành vi), handback ngược / home thế chỗ tự quay về, không phải sửa gate lần nữa.
+| # | Ở đâu | Lệnh | Ảnh hưởng | Quay lại |
+|---|---|---|---|---|
+| P-1 | .178 (Claude, không sudo) | tạo lại web .178 (dự phòng) với cổng 192.168.88.178:8090 + tin proxy .242/.243 | không (web .178 dự phòng) | image/compose cũ |
+| P-2 | .178 (sudo) | cài role-tv.sh mới (giữ TV đang chạy, có fwd) – sao lưu có giờ | không | bản sao lưu |
+| P-3 | .178 -> home (không sudo) | chép gói c3 mới, kiểm sha | không | – |
+| P-4 | home (sudo) | `sudo bash ~/hgvm-ha/c3/c3-home.sh d2` – cài role-tv/fwd-run/hgvm-fwd/hgvm-ctl/hook/tv.env, sao lưu | không (không khởi động gì) | dòng in ra |
+| P-5 | home (không sudo) | `bash ~/hgvm-ha/c3/c3-home.sh d2-fwd` – bật hgvm-fwd bảng brain; hgvm-tv home giữ nguyên | không (chưa ai dùng 8093) | `bash /usr/local/lib/hgvm-role/fwd-run.sh stop` |
+| P-6 | home (không sudo, giờ vắng) | `bash ~/hgvm-ha/c3/c3-home.sh d3-gate` – gate cổng 80 -> 127.0.0.1:8093, tạo lại gate | app qua NetBird ngắt vài giây (gate kết nối lại) | dòng in ra |
+| P-7 | Claude + người dùng | thử app ĐT qua NetBird vẫn vào được (cổng 80 qua fwd), TV LAN vẫn xem | – | – |
+
 ## Điều kiện trước (Claude kiểm, chỉ đọc – ngay trước giờ hẹn)
 - C-4 xong (home auto_takeover=false) và C-5a xong (`~/hgvm-ha/worker.env` 600 trên home, DB home có worker `home` bật).
 - home brain/prio 50, .178 secondary/prio 0, `.244` ở home, lease_anomaly null cả hai máy.
@@ -22,17 +37,20 @@ ngắt 2 lần** (web home chuyển dự phòng ~20 s; web .178 khởi động l
 | 0 | home | `bash ~/hgvm-ha/c3/c3-home.sh precheck` (chỉ đọc, không sudo; 10 mục, test 6 ca) | 1' | dòng cuối "KẾT QUẢ precheck: SẴN SÀNG" (exit 0). "CHỜ" (exit 3: đang nhập/tải, có người xem) = chạy lại sau ít phút; "CHƯA SẴN SÀNG" (exit 1) = KHÔNG làm C-6 | – |
 | 1 | home (sudo) | `sudo systemctl stop hgvm-import-runner` | ≤1' (lâu hơn = đang nhập phim → chờ) | `systemctl is-active` = inactive | `sudo systemctl start hgvm-import-runner` |
 | 2 | .178 (sudo) | `sudo /usr/local/lib/hgvm-role/hgvm-handback.sh` | 2–4' | in "XONG: 178 là ĐẦU NÃO" | trước bước 4 của script: script TỰ quay lại (mở băng home, tắt bảo trì). Sau bước 4: xem mục "Sau điểm không quay lại" |
-| 3 | Claude kiểm (chỉ đọc) | – | 3' | .178 brain/prio 50, web .178 không standby, healthz qua VIP ok không standby; home fenced→secondary, web home standby; `.244` ở .178 (≤2'); Telegram chỉ .178 poll | – |
+| 3 | Claude kiểm (chỉ đọc) | – | 3' | .178 brain/prio 50, web .178 không standby, healthz qua VIP ok không standby; **hgvm-tv .178 chạy :8092** (hook brain); home fenced→secondary, web home standby, **hgvm-tv home đã dừng, hgvm-fwd bảng secondary** (hook home: freeze ở bước 2.2 đã dừng TV home); `.244` ở .178 (≤2'); Telegram chỉ .178 poll | – |
+| 3b | người dùng + Claude | TV LAN (.190) xem 1 phim qua .243:8092 (fwd -> TV .178); app ĐT qua NetBird đăng nhập + xem; tiến độ ghi vào DB .178 | 5' | `progress` mới trên .178; log hgvm-tv .178 thấy IP khách đúng (10.77.x qua gate, .243 cho LAN) | handback ngược (mục dưới) |
 | 4 | home (sudo) | cài drop-in worker: `sudo install -D -m 0644 ~/hgvm-ha/c3/runner-worker.conf /etc/systemd/system/hgvm-import-runner.service.d/worker.conf && sudo systemctl daemon-reload && sudo systemctl start hgvm-import-runner` | 1' | journal runner: hello 200, không 401/403; DB .178 `workers.home.last_seen_at` mới, last_ip .242/.243 | `sudo rm -f …/worker.conf && sudo systemctl daemon-reload` (runner để DỪNG cho tới khi sửa) |
 | 5 | người dùng + Claude | thử thật: xem 1 phim, mở trang YouTube, duyệt 1 video YouTube (worker home tải), quản trị mở được | 5–10' | việc `yt.fetch` running→done trên .178, file vào Media/ qua runner home | – |
 | 6 | Claude kiểm | cron: home db-sync/data-sync bắt đầu KÉO từ .178 (lượt */5 kế), .178 db-sync/data-sync "đầu não – bỏ qua" | 5' | home `hgvm.db` thành symlink db-slots, integrity ok | `crontab ~/hgvm-ha/crontab.bak-20261205-102658` (home) |
 
 Trong bước 2 (script hgvm-handback.sh trên .178), theo thứ tự:
 1. kiểm: lease của home, .178 secondary, điều khiển được home (khoá hgvmctl);
-2. bảo trì cả hai máy 15' (VIP không nhảy), **đóng băng home** (web home -> dự phòng, chặn ghi) – ~20 s;
+2. bảo trì cả hai máy 15' (VIP không nhảy), **đóng băng home** (hgvm-ctl freeze: dừng hgvm-tv home + fwd sang .178,
+   web home -> dự phòng, chặn ghi) – ~20 s. TV/app ngắt từ đây tới khi .178 lên brain (~1–2'): fwd trỏ .178:8092 chưa chạy;
 3. kéo DB cuối + integrity_check (~7 s), kéo data/ (~5 s);
 4. **đổi lease -> 178 (điểm không quay lại)**;
-5. hgvm-role .178 -> brain (≤10 s) -> hook brain: web .178 bỏ standby (container tạo lại ~20 s); home thấy lease mới ->
+5. hgvm-role .178 -> brain (≤10 s) -> hook brain: web .178 bỏ standby (container tạo lại ~20 s), rồi hgvm-tv .178 chạy
+   (:8092, netbird qua --add-host .242); home thấy lease mới ->
    fenced -> secondary; tắt bảo trì -> keepalived: .178 150 > home 100 -> `.244` sang .178.
    Thời điểm VIP chuyển: cả hai máy đặt `preempt_delay 120` -> VIP có thể sang NGAY hoặc sau tới ~2 phút (trong lúc
    chờ, VIP còn ở home: web home dự phòng – xem được, chặn ghi). Bước 3 chờ tối đa 3 phút; quá thì báo Claude, KHÔNG
@@ -41,6 +59,8 @@ Trong bước 2 (script hgvm-handback.sh trên .178), theo thứ tự:
 ## Sau điểm không quay lại (lease đã thuộc .178) mà có sự cố
 - Web .178 lỗi: **không** đổi lease bằng tay. Chạy handback NGƯỢC trên home (`sudo /usr/local/lib/hgvm-role/hgvm-handback.sh`
   trên home – kéo DB .178 về, lease -> home). Đã cài sẵn ở C-3c, khoá dbsync178/datasync178/hgvmctl178 đã thử (B-2).
+- TV/app lỗi sau C-6: kiểm `docker inspect hgvm-fwd` trên home (bảng secondary), `hgvm-tv` trên .178 healthy; tạm thời
+  có thể chạy tay trên home `bash /usr/local/lib/hgvm-role/role-tv.sh secondary` (chỉ đặt lại fwd, không đổi vai trò).
 - Runner worker lỗi: gỡ drop-in (cột "Quay lại" bước 4), runner dừng – việc tải chờ trong hàng đợi .178, không mất.
 - Mất tối đa: tiến độ xem/ghi trong vài giây giữa bước 2.3 và 2.4 (đã chặn ghi nên thực tế 0).
 

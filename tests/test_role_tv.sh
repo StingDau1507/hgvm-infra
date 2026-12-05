@@ -10,7 +10,7 @@ cat > "$T/docker" <<'X'
 echo "$*" >> "$DLOG"
 case "$1" in
   image) [ "${NOIMG:-0}" = 1 ] && exit 1; exit 0 ;;
-  inspect) echo "${HEALTH:-healthy}" ;;
+  inspect) case "$*" in *State.Running*) echo "${RUNNING:-false}" ;; *) echo "${HEALTH:-healthy}" ;; esac ;;
   run|rm) exit 0 ;;
 esac
 X
@@ -52,6 +52,27 @@ rc=$(roletv "$T/tv.env" fenced); chk "fenced -> rm -f" '[ "$rc" = 0 ] && grep -q
 rc=$(roletv "$T/khong-co" brain); chk "không có tv.env (home hôm nay) -> không làm gì" '[ "$rc" = 0 ] && [ ! -s "$T/log" ] && grep -q "bỏ qua" "$T/out"'
 rc=$(roletv "$T/khong-co" secondary); chk "không có tv.env + secondary -> KHÔNG dừng hgvm-tv của home" '[ "$rc" = 0 ] && [ ! -s "$T/log" ]'
 rc=$(roletv "$T/tv.env" la); chk "vai trò lạ -> exit 2" '[ "$rc" = 2 ]'
+echo "F2. role-tv.sh có bộ chuyển tiếp (home)"
+printf 'echo "fwd $1" >> "$DLOG"\n' > "$T/fwd.sh"
+printf 'HGVM_TV_RUN=%s\nHGVM_FWD_RUN=%s\nHGVM_FWD_BRAIN=127.0.0.1:8093=127.0.0.1:8090\nHGVM_FWD_SECONDARY=0.0.0.0:8092=192.168.88.178:8092,127.0.0.1:8093=192.168.88.178:8090\n' "$T/fakerun.sh" "$T/fwd.sh" > "$T/tvh.env"
+rc=$(roletv "$T/tvh.env" brain); chk "brain: fwd bảng brain TRƯỚC (nhả 8092) rồi bật TV" '[ "$rc" = 0 ] && [ "$(grep -E "^(fwd|tvrun)" "$T/log" | cut -d" " -f1 | tr "\n" ,)" = "fwd,tvrun," ] && grep -q "^fwd 127.0.0.1:8093=127.0.0.1:8090" "$T/log"'
+: ; rc=$(RUNNING=true roletv "$T/tvh.env" brain); chk "brain: TV đang chạy -> GIỮ NGUYÊN (không tạo lại)" '[ "$rc" = 0 ] && ! grep -q tvrun "$T/log" && grep -q "giữ nguyên" "$T/out"'
+rc=$(roletv "$T/tvh.env" secondary); chk "secondary: dừng TV rồi fwd bảng secondary (8092 + 8093 -> .178)" '[ "$rc" = 0 ] && [ "$(grep -E "^(rm|fwd)" "$T/log" | cut -d" " -f1 | tr "\n" ,)" = "rm,fwd," ] && grep -q "fwd 0.0.0.0:8092=192.168.88.178:8092,127.0.0.1:8093=192.168.88.178:8090" "$T/log"'
+rc=$(roletv "$T/tv.env" secondary); chk ".178 (không có fwd): secondary chỉ dừng TV" '[ "$rc" = 0 ] && ! grep -q "^fwd" "$T/log"'
+echo "F3. fwd-run.sh"
+fr() { : > "$T/log"; env DLOG="$T/log" DOCKER="$T/docker" "$@" bash "$R/deploy/role/fwd-run.sh" "$M" > "$T/out" 2>&1; echo $?; }
+M="127.0.0.1:8093=127.0.0.1:8090"
+cat > "$T/docker2" <<'X'
+#!/bin/sh
+echo "$*" >> "$DLOG"
+case "$1" in inspect) case "$*" in *hgvm.fwd*) echo "${CUR:-}";; *) echo true;; esac;; image|rm|run) exit 0;; esac
+X
+chmod +x "$T/docker2"
+fr2() { : > "$T/log"; env DLOG="$T/log" DOCKER="$T/docker2" CUR="$1" bash "$R/deploy/role/fwd-run.sh" "$2" > "$T/out" 2>&1; echo $?; }
+rc=$(fr2 "" "$M"); chk "chưa có -> run, user 1000, read-only, cap-drop, mạng host, nhãn bảng" '[ "$rc" = 0 ] && grep "^run " "$T/log" | grep -q -- "-u 1000:1000 --read-only --cap-drop ALL" && grep "^run " "$T/log" | grep -q -- "--network host" && grep "^run " "$T/log" | grep -q "hgvm.fwd=$M"'
+rc=$(fr2 "true $M" "$M"); chk "đang chạy đúng bảng -> giữ nguyên (không rm/run)" '[ "$rc" = 0 ] && ! grep -qE "^(rm|run)" "$T/log"'
+rc=$(fr2 "true khac" "$M"); chk "bảng khác -> tạo lại" '[ "$rc" = 0 ] && grep -q "^rm -f hgvm-fwd" "$T/log" && grep -q "^run " "$T/log"'
+rc=$(fr2 "" stop); chk "stop -> gỡ" '[ "$rc" = 0 ] && grep -q "^rm -f hgvm-fwd" "$T/log" && ! grep -q "^run" "$T/log"'
 echo "G. hook + hgvm-ctl (thứ tự)"
 L="$T/lib"; mkdir -p "$L"
 for s in role-web.sh role-tv.sh; do printf '#!/bin/sh\necho "%s $1" >> "$DLOG"\n[ "${FAIL:-}" = "%s" ] && exit 1\nexit 0\n' "$s" "$s" > "$L/$s"; chmod +x "$L/$s"; done

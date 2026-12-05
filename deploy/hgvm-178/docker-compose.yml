@@ -29,6 +29,9 @@ services:
       HGVM_MAX_TRANSCODES: "3"                # UHD 630 yếu hơn vuminh-home (6)
       HGVM_TRANSLATE_URL: ""                  # không có Ollama trên .178
       TZ: Asia/Ho_Chi_Minh
+      # D-3: như /srv/yt/secrets/hgvm.env + home .242/.243 (bộ chuyển tiếp TCP từ home mang X-Forwarded-For của gate –
+      # IP đường hầm 10.77.x – phải tin để không coi khách đường hầm là máy LAN .243). Bỏ khi GĐ D chuyển gate.
+      HGVM_TRUSTED_PROXIES: "caddy,127.0.0.0/8,::1/128,172.18.0.1/32,192.168.88.242/32,192.168.88.243/32"
     user: "1000:1000"
     group_add: ["44", "993"]                  # video, render
     devices:
@@ -45,6 +48,9 @@ services:
       - /home/vuminh/hgvm-data:/data
     ports:
       - "127.0.0.1:8090:8000"
+      # D-3 (05/12/2026): web mở trong LAN cho hgvm-gate (đường hầm NetBird, cổng 80) đi qua bộ chuyển tiếp hgvm-fwd trên home.
+      # Chỉ LAN (giới hạn .242/.243 cần luật tường lửa DOCKER-USER – không làm). Khách LAN tới thẳng thấy IP thật (DNAT).
+      - "192.168.88.178:8090:8000"
     networks: [hgvm]
     security_opt: ["no-new-privileges:true"]
     stop_grace_period: 15s
