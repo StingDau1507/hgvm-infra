@@ -311,13 +311,70 @@ lùi KHÔNG cần đụng DB. home (secondary, mã cũ) nhận DB v26 qua db-syn
 4. `bash /usr/local/lib/hgvm-role/role-web.sh brain`   (in `web: brain (HGVM_STANDBY=0) health=healthy`)
 5. Kiểm: STANDBY=0 SCHEDULER=1, image = 178-od, `sqlite3 -readonly ~/hgvm-data/hgvm.db 'pragma user_version'` = 26,
    healthz LAN có lag_ms. Theo dõi 15 phút (healthz mỗi 2 s, log "vòng sự kiện đứng"), rồi `... maint off`.
+**Chỉnh 06/12 (người dùng duyệt 07:1x):** Bước 1 dùng `maint on 10m` (không 15m); KHÔNG giữ bảo trì suốt lúc theo dõi:
+   sau Bước 4 kiểm nhanh (env STANDBY/SCHEDULER, image a69e0596…, user_version 26, healthz có lag_ms) -> `maint off` ngay,
+   rồi theo dõi 15 phút với chk_web chạy thật. Bắt đầu chỉ khi lượt quét trước đã done và chưa có lượt mới.
+   Bước 0 XONG 06/12 07:0x: image hgvm-movie:178-od = sha256:a69e0596ede1dad6d31ffa6c7d730d9f211ceb7d13125a0a4592825753b64720,
+   label hgvm.src=8f1e9f8; test trong image: 366 đạt + 5 lỗi cũ (test_stability 12/12).
+   Kiểm sáng 06/12: sao lưu 04:17 daily+weekly+thử khôi phục ok (22278 titles); đêm 23:14→07:00 chk_web failed 1 lần
+   (04:40:34, 6 s, trong lượt quét 6742 dài 626 s), không Entering BACKUP, không database is locked.
 6. (tuỳ chọn, duyệt riêng) chạy "làm mới chỉ mục cloud" trong Quản trị lúc đang theo dõi thay vì chờ 11:08.
 Lùi: `... maint on 15m` ; `docker tag hgvm-movie:178-pre-od hgvm-movie:178` ; `bash /usr/local/lib/hgvm-role/role-web.sh brain` ;
 kiểm STANDBY/SCHEDULER/image ; `... maint off`. Chỉ mục cloud_names_item giữ lại (vô hại).
 
+### Gói ổn định 1 – ĐÃ TRIỂN KHAI 06/12/2026 07:22 (người dùng quyết KHÔNG lùi)
+Bước 1–5 theo lịch (maint on 10m 07:15:52 -> tag 178-pre-od = bf89729e0e32 -> tag 178 = a69e0596… -> role-web.sh brain
+"health=healthy" -> kiểm nhanh -> maint off ~07:23). Theo dõi 15 phút chk_web thật (07:23:44–07:38:44): chk_web failed 0,
+Entering 0, VIP ở .178, database is locked 0, ERROR 0, healthz qua VIP 425 mẫu luôn 200, p50 48 ms, **p99 1,37 s, max 4,78 s**.
+Quét nhanh 6748: 14 s (trước 520–630 s). Loopwatch: 11 lần đứng – 1 lần 4,1 s lúc khởi động (viet.ingest_detect) và ~1 lần/phút
+1,1–1,7 s (youtube.tick -> _api_state đọc 1.535 việc yt.fetch), 07:27 4,5 s (cloud.sync_state) = vòng scheduler chạy tác vụ đồng bộ
+trên vòng sự kiện (có từ trước, gói 1 không đụng). -> p99 không đạt C-7 -> gói ổn định 2. Đồng hồ C-7 tính lại từ lúc gói 2 xong.
+
+### Gói ổn định 2 (06/12/2026) – src nhánh `on-dinh-2` (từ 8f1e9f8), CHƯA commit/CHƯA triển khai
+Mã: app/main.py `minute_tasks()` (16 tác vụ mỗi phút, tuần tự như cũ) chạy bằng `await asyncio.to_thread(minute_tasks)`;
+youtube._api_state chỉ đọc việc running/done/failed của yêu cầu approved/downloading/importing (json_extract payload.id);
+youtube.tick ghi có điều kiện trạng thái (importing/downloading/error/rejected/ready); tệp JSON tạm riêng mỗi luồng
+(youtube._write_json, cloud.export_queue, subnas.export). Test tests/test_stability2.py 9 ca: trên mã CŨ 7 đỏ (repro healthz
+1,46 s), mã MỚI 9 xanh; toàn bộ 375 đạt + 5 lỗi cũ. Đo bản sao dữ liệu thật (DB 06/12 07:4x, không mạng, 1 CPU, 6 phút mỗi bản,
+healthz mỗi 0,2 s): CŨ max 4,60 s, 3 mẫu ≥ 1 s, 5 lần đứng (tick/_read_json, cloud.sync_state); MỚI max 0,18 s, 0 mẫu ≥ 1 s, 1 lần
+đứng 1,5 s TRƯỚC khi phục vụ (lifespan genres.normalize_all – lúc khởi động, maint che).
+Bảng tác vụ (an toàn luồng): xem báo cáo 06/12 – chuyển hết 16 tác vụ; GIỮ trên vòng sự kiện: quyết định quét (scanner.start
+chỉ tạo luồng, đọc asyncio loop time). Không tác vụ nào dùng asyncio; DB theo luồng (db._local); cờ/khoá chung đã có từ trước.
+Rủi ro: (1) tick chạy xen handler quản trị -> đã thêm điều kiện trạng thái; ghi nhiều bước không giao dịch (yt_series/yt_trash)
+có thể bị handler đọc giữa chừng vài ms (như luồng quét đã có); (2) JSON tạm cùng tên -> đã tách theo luồng; (3) tắt web lúc
+tác vụ đang chạy: luồng chạy nốt (tối đa vài giây, NAS treo thì lâu hơn – stop_grace_period 15 s rồi bị kill, như cũ).
+Lùi: như gói 1 (`docker tag hgvm-movie:178-pre-od2 hgvm-movie:178` + role-web.sh brain); không đổi DB (không migration).
+Triển khai: chiều 06/12 lúc người dùng ngồi trước máy, Bước 0–5 như gói 1 (image hgvm-movie:178-od2, tag lùi 178-pre-od2 =
+a69e0596…, maint on 10m, maint off ngay sau kiểm nhanh, theo dõi 15 phút chk_web thật). Cần duyệt commit trên on-dinh-2 trước Bước 0.
+- Nhánh: src ĐANG ở `on-dinh-2` (gói 1 = on-dinh 8f1e9f8, đã chạy trên .178). Sau gói 2: hỏi rồi mới gộp on-dinh-2 + app-m1 vào master.
+- 06/12 08:0x người dùng DUYỆT: commit gói 2 = **src 1197fc6** (on-dinh-2); triển khai HÔM NAY, Bước 1 khung 08:45–09:00 sau một
+  lượt quét (dự kiến ~08:55, sau lượt ~08:54 – quét nay 14 s), tránh 11:08. **TRIỂN KHAI 06/12 09:06–09:07**: maint on 10m (tới 09:16:17), tag 178-pre-od2 = a69e0596…, tag 178 = 39331b706482
+(label hgvm.src=1197fc6, test trong image 375 + 5 lỗi cũ), role-web.sh brain healthy, container start 09:06:52.
+**MỐC C-7 MỚI: 06/12/2026 09:07** (C-7 sớm nhất 07/12 09:07). Kiểm nhanh 09:07:35: STANDBY=0 SCHEDULER=1, image 39331b70…,
+user_version 26, healthz lag_ms có (max_lag 489 ms, stalls 0 – không còn đứng 4 s lúc khởi động), qua VIP 200 0,05 s, TV không đổi.
+maint off ~09:10. Theo dõi 15 phút chk_web thật (09:10:35–09:25:35): healthz qua VIP 435 mẫu luôn 200, p50 48 ms, **p99 68 ms,
+max 0,27 s** (gói 1: p99 1,37 s, max 4,78 s); chk_web failed 0, Entering 0, VIP ở .178, database is locked 0, loopwatch đứng 0,
+ERROR 0; quét 6752 (09:07:01) 11 s. GÓI 2 ĐẠT – giữ. Runner home: sớm nhất 10:07 (≥ 1 giờ), người dùng quyết.
+- **5g (sửa 409 runner) – viết + test, CHƯA commit, CHƯA đưa lên home** (cất trong `git -C ~/hgvm-yt/src stash list`:
+  "5g sua 409 runner" – cất để build gói 2 không lẫn tools/ chưa commit; lấy lại: `git stash pop` SAU Bước 0).
+  tools/hgvm_worker.py: JobGone (lớp con WorkerError) khi complete/fail/release nhận 409/404; import_runner.tick_api: JobGone -> bỏ
+  việc khỏi api_jobs (log stderr), WorkerError khác -> giữ việc đó, đi tiếp việc khác (không thoát cả lượt). tests/test_runner_409.py
+  5 ca, WorkerClient THẬT + đầu não giả HTTP (complete lần đầu ghi nhận rồi trả lời chậm -> timeout -> gửi lại 409): mã cũ 5 đỏ,
+  mới 5 xanh. Đưa lên home + restart runner: duyệt riêng sau khi gói 2 ổn ≥ 1 giờ.
+- **c7-probe.sh** (kho hạ tầng deploy/c7/, CHƯA commit, CHƯA cài cron): `mark "<giờ>"` / `probe [600]` (healthz qua VIP mỗi 2 s
+  + đếm chk_web failed/Entering BACKUP từ mốc qua journalctl, database is locked/loopwatch qua docker logs, VIP) -> 1 dòng
+  ~/hgvm-ha/c7-healthz.log / `report` (ĐẠT | CHƯA ĐẠT | CHƯA ĐỦ 24 GIỜ | THIẾU LẦN ĐO). tests/test_c7_probe.sh 15/15; chạy thử
+  thật 6 s vào thư mục tạm ok. Cron đề xuất (người dùng tự cài, duyệt riêng): `50 */2 * * * ~/hgvm-yt/deploy/c7/c7-probe.sh probe 600 >/dev/null 2>&1`.
+
 ### Điều kiện C-7 (người dùng chấp nhận 05/12/2026) – đồng hồ tính từ lúc gói ổn định chạy (bước 4)
+**Mốc đồng hồ C-7: Bước 4 xong lúc 07:22 06/12/2026** (container hgvm-movie start 07:21:43, image a69e0596…, healthy;
+STANDBY=0 SCHEDULER=1, user_version 26, cloud_names_item có, TV không đổi). C-7 sớm nhất: 07:22 07/12/2026.
+Loopwatch bắt ngay 1 lần đứng 4,1 s lúc khởi động (07:21:53): scheduler gọi viet.ingest_detect() đồng bộ trên vòng sự kiện
+(đọc lại cả vi-detect/results.jsonl, UPDATE từng dòng) – chỉ khi khởi động/khi file đổi (videtect đang dừng). Việc để sau:
+chuyển các tác vụ scheduler đồng bộ sang luồng (asyncio.to_thread) – duyệt riêng.
 24 giờ LIÊN TỤC: không `VRRP_Script(chk_web) failed` (.178), không "Entering BACKUP" (.178), không "database is locked"
 (log web), healthz p99 < 1 s (đo 10 phút mỗi 2 giờ); cộng các điều kiện cũ (lease, sao lưu NAS, runner, nhiệt, nhật ký).
+**06/12: đồng hồ C-7 tính lại từ lúc gói ổn định 2 triển khai xong (Bước 4); mốc 07:22 bỏ.** Runner nhập home giữ dừng tới khi gói 2 chạy ổn ≥ 1 giờ (người dùng quyết).
 Runner nhập trên home: người dùng DỪNG trong lúc chờ gói (hàng đợi giữ nguyên) -> bật lại sau khi gói chạy ổn ≥ 1 giờ
 (để đồng hồ C-7 có cả tải thật).
 
