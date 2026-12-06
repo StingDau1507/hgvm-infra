@@ -29,7 +29,7 @@ done
 cp -a "$APP/tunnel/out" "$B/tunnel/"
 echo "== 2. kiểm 6 tệp gốc = bản đã phát hành, rồi chép đè bản sửa"
 (cd "$B" && sha256sum -c --quiet "$HERE/base.sha") || { echo "DỪNG: mã gốc trên home khác bản đã đối chiếu"; exit 1; }
-(cd "$HERE/patch" && find . -type f) | while read -r f; do cp "$HERE/patch/$f" "$B/$f"; done
+(cd "$HERE/patch" && find . -type f) | while read -r f; do mkdir -p "$(dirname "$B/$f")"; cp "$HERE/patch/$f" "$B/$f"; done   # tệp mới có thể ở thư mục mới (vd. res/values)
 (cd "$B" && sha256sum -c --quiet "$HERE/new.sha") || { echo "DỪNG: tệp sửa chép sai"; exit 1; }
 
 build() {   # $1 = android-phone|android-tv ; $2 = tên ra
