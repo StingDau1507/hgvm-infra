@@ -253,6 +253,47 @@ Tắt nhanh từng tính năng (vẫn image mới): HGVM_VAAPI_HWDEC=0 / HGVM_SA
 - Đưa MỘT thiết bị về bản cũ: versionCode cũ thấp hơn -> phải GỠ rồi cài lại (MẤT đăng nhập):
   `adb -s <thiết bị> uninstall vn.hgvm.tv` + `adb -s <thiết bị> install ~/hgvm-ha/hgvm-tv-1.8.3.apk` (ĐT: vn.hgvm.phone / hgvm-phone-0.9.19.apk).
 
+## App ĐT 0.9.22 (37) – ĐÃ PHÁT HÀNH trên .178 06/12/2026 11:24 (Y1–Y2: Trang chủ/Kênh/Thư viện, chữ to)
+- Mã: src nhánh `app-y2` aebbdb3 (từ app-m1 86d664b). Build home `~/hgvm-ha/apk-y2/build-20261206-105718/out/` (cert trùng bản
+  phát hành). Thử OPPO (adb) đạt mọi điểm kiểm, kết nối .244, IP thật 192.168.88.183 trong log. Người dùng duyệt phát hành.
+- APK sha e4c833167df419c733df4fd7d646e3555ac287d370b6725583805e9ca8a37731, 37.643.720 byte; bản mới ~/hgvm-ha/hgvm-phone-0.9.22.apk.
+  hgvm-phone.apk thay 11:24:05 (.tmp -> mv), phone.json (37 / 0.9.22, sha/size do hgvm-tv tự điền) ngay sau;
+  `curl http://127.0.0.1:8092/phone/app` = 37, sha e4c83316…. app.json / hgvm-tv.apk KHÔNG đổi (TV 45).
+- Bản cũ giữ ở .178 ~/hgvm-ha/: hgvm-phone-0.9.20.apk (b918d8b8…c89), phone-0.9.20.json (cp -p).
+- LÙI (.178, mỗi dòng một lệnh) – chỉ NGỪNG mời cập nhật; máy đã lên 0.9.22 giữ nguyên:
+  `cd ~/hgvm-data/tv-app`
+  `cp -p ~/hgvm-ha/hgvm-phone-0.9.20.apk hgvm-phone.apk.tmp` -> `mv hgvm-phone.apk.tmp hgvm-phone.apk`
+  `cp -p ~/hgvm-ha/phone-0.9.20.json phone.json.tmp` -> `mv phone.json.tmp phone.json`
+  Kiểm: `curl -s http://127.0.0.1:8092/phone/app` (35 / 0.9.20, sha b918d8b8…). Home tự kéo bản cũ ở lượt data-sync sau.
+- Đưa MỘT máy về 0.9.20: versionCode thấp hơn -> GỠ rồi cài lại (MẤT đăng nhập):
+  `adb -s <máy> uninstall vn.hgvm.phone` + `adb -s <máy> install ~/hgvm-ha/hgvm-phone-0.9.20.apk`.
+- Việc sau (người dùng 06/12): Y3 (trang xem) + Y5 (chế độ đơn giản) CHỈ sau phản hồi của người nhà (được viết mã trên nhánh con,
+  chưa build). Gói máy chủ sau: thay câu lỗi gốc yt-dlp bằng câu tiếng Việt chung trước khi trả về app.
+
+## App TV 1.9.2 (48) – ĐÃ PHÁT HÀNH trên .178 06/12/2026 14:56 (giao diện Video mới, Xem sau / Đã xem, giữ OK)
+- Mã: src nhánh `tv-190` f9c3341 (1.9.0 2299937 -> 1.9.1 1952608/509f525 -> 1.9.2). Build home
+  `~/hgvm-ha/apk-tv192/build-20261206-143233/out/` (cert 30f3ed7ca6d552bf trùng). 1.9.0 và 1.9.1 CHƯA TỪNG phát hành.
+- Thử trên XGIMI (192.168.40.80, adb + điều khiển thật, phiên .242): B1, B8, B6, B11, C1, C2, C4, C5 đạt; người dùng duyệt.
+  XGIMI đã cài 1.9.2 qua adb (không cần cập nhật lại).
+- APK sha 39900a24fe4b780523c7256497c2aae216af082ce155e12229f736b8c8fc846e, 36.076.058 byte; bản mới ~/hgvm-ha/hgvm-tv-1.9.2.apk.
+  hgvm-tv.apk thay 14:56 (.tmp -> mv), app.json (48 / 1.9.2, sha, size) qua .tmp -> mv ngay sau;
+  `curl http://127.0.0.1:8092/tv/app` = 48, sha 39900a24…. phone.json / hgvm-phone.apk KHÔNG đổi (ĐT 37).
+- Bản cũ giữ ở .178 ~/hgvm-ha/: hgvm-tv-1.8.4.apk (25d30138…9c7, có sẵn từ 05/12 22:14 – sha trùng bản đang phát hành nên không
+  chép đè), app-1.8.4.json (cp -p 14:56).
+- LÙI (.178, mỗi dòng một lệnh) – chỉ NGỪNG mời cập nhật; TV đã lên 1.9.2 giữ nguyên:
+  `cd ~/hgvm-data/tv-app`
+  `cp -p ~/hgvm-ha/hgvm-tv-1.8.4.apk hgvm-tv.apk.tmp` -> `mv hgvm-tv.apk.tmp hgvm-tv.apk`
+  `cp -p ~/hgvm-ha/app-1.8.4.json app.json.tmp` -> `mv app.json.tmp app.json`
+  Kiểm: `curl -s http://127.0.0.1:8092/tv/app` (45 / 1.8.4, sha 25d30138…). Home tự kéo bản cũ ở lượt data-sync sau.
+- Đưa MỘT TV về 1.8.4: versionCode thấp hơn -> GỠ rồi cài lại (MẤT ghép đôi/đăng nhập, phải ghép lại bằng mã QR):
+  `adb -s 192.168.40.80:5555 uninstall vn.hgvm.tv` + `adb -s 192.168.40.80:5555 install ~/hgvm-ha/hgvm-tv-1.8.4.apk`
+  (chạy ở máy có adb tới dải IoT, vd. .242; chép APK sang trước). `install -r -d` có thể bị Android từ chối với bản phát hành.
+- Thử sau: C4 (giữ OK ≥ 3 s; cổng phím tự mở sau 15 s – chấp nhận).
+- 1.9.3 (ghi, chưa build): (a) thanh trên mục Phim lệch trái (chữ H của "HGVM" bị cắt) sau khi bấm "Video" rồi quay lại;
+  (b) mục Xem sau trống: thanh trái mở rộng che nửa đầu câu hướng dẫn.
+- Gói máy chủ sau: tối ưu /api/home (hero_items dùng LIKE, p50 ~0,66 s); sửa test phụ thuộc giờ
+  test_subtr::test_translate_rotate_pause_resume (lỗi trong 1 giờ trước nửa đêm Los Angeles ≈ 15:00 VN, cả mã cũ).
+
 ## C-9 ngày thử TẮT home – app ĐT/TV/Windows KHÔNG được kiểm (ghi 05/12/2026)
 - App ĐT ghi cứng `Conn.HOME = http://192.168.88.243:8092` (Net.kt); app TV mặc định `SERVER_URL` .243:8092 (đổi được trong
   Cài đặt TV); app Windows tải/kết nối qua .243:8092 + NetBird. .243 = home -> home tắt thì:
@@ -366,6 +407,53 @@ ERROR 0; quét 6752 (09:07:01) 11 s. GÓI 2 ĐẠT – giữ. Runner home: sớm
   ~/hgvm-ha/c7-healthz.log / `report` (ĐẠT | CHƯA ĐẠT | CHƯA ĐỦ 24 GIỜ | THIẾU LẦN ĐO). tests/test_c7_probe.sh 15/15; chạy thử
   thật 6 s vào thư mục tạm ok. Cron đề xuất (người dùng tự cài, duyệt riêng): `50 */2 * * * ~/hgvm-yt/deploy/c7/c7-probe.sh probe 600 >/dev/null 2>&1`.
 
+### Runner home bật lại 10:12 (5g) -> web đứng lại -> gói ổn định 3 (06/12/2026)
+- 5g lên home (runner-bak-20261206-094949.tgz), runner start 10:12:10. Theo dõi 10:14–10:44: yt.fetch 397 -> 515 xong, 0 lỗi 409,
+  0 chk_web/Entering/locked, nhiệt home đỉnh 68 °C. NHƯNG 10:37:41 vượt ngưỡng dừng: loopwatch 7 lần/10 phút, healthz p99 1,0 s,
+  max 2,31 s – claim 1,4–3,8 s, channel pull 1,0–1,9 s, admin requests_all 2,3 s chạy trên vòng sự kiện, cùng lúc luồng quét giữ CPU:
+  runner tải cloud ~2 phút/lượt -> importer._watch quét nhanh CẢ thư viện sau MỖI lượt (16 lượt 10:14–10:50). Người dùng dừng runner
+  10:50:59 (giữ dừng tới sau gói 3 + theo dõi ổn).
+- Gói 3 = src nhánh `on-dinh-3` **abee60c** (từ 1197fc6): route() nhận hàm thường -> kiểm quyền + handler chạy run_in_threadpool
+  (12 API GET trang Quản trị tự làm mới); API worker + kênh: body trên vòng sự kiện, DB/tệp trên luồng phụ (claim vẫn BEGIN IMMEDIATE,
+  kết nối riêng mỗi luồng); importer._watch gom lượt nhập tự động (cloud/cron) tối đa 1 lượt quét / 600 s (HGVM_IMPORT_SCAN_GAP),
+  người bấm -> quét ngay. tests/test_stability3.py 11 ca (6 luồng/300 việc và 3 worker API/90 việc không trùng; repro claim/pull/
+  quản trị): mã cũ 8 đỏ, mới 11 xanh; toàn bộ 386 + 5 lỗi cũ (cả trong image).
+- Đo bản sao dữ liệu thật (/srv/yt/tmp/ondinh3, DB 06/12 11:0x, không mạng, 1 CPU, 10 phút, 3 worker giả + "nhập cloud" mỗi 120 s):
+  CŨ healthz p99 0,284 s max 1,598 s, 5 mẫu ≥ 1 s, đứng 10 (claim 4, pull 4), 6 lượt quét cả thư viện; MỚI p99 0,101 s max 0,514 s,
+  0 mẫu ≥ 1 s, đứng 1 (khởi động, genres), 2 lượt quét; locked 0/0; claim p99 0,925 -> 0,653 s, pull p99 0,580 -> 0,202 s
+  (claim max phía worker 2,1 s – chờ trên luồng phụ, không chặn vòng sự kiện). Bản sao đã xoá.
+- **TRIỂN KHAI 06/12 11:35–11:36** (người dùng duyệt trước có điều kiện; không bước nào cần sudo): build hgvm-movie:178-od3 =
+  2db299aa88ae… (label hgvm.src=abee60c); maint on 10m 11:35:51; tag 178-pre-od3 = 39331b706482 (1197fc6); tag 178 = 2db299aa…;
+  role-web.sh brain healthy 11:36:08; kiểm: STANDBY=0 SCHEDULER=1, user_version 26, healthz lag_ms (max 493 ms, stalls 0), VIP 200
+  0,057 s, TV không đổi (79c4d49c), /phone/app 37; maint off 11:36:18. **MỐC C-7 MỚI: 06/12/2026 11:36:08** (c7-mark đặt lại;
+  đủ 24 giờ 07/12 11:36:08). Số đo c7-healthz.log TRƯỚC mốc (10:50) không tính (report lọc theo mốc). Cron c7-probe giữ nguyên.
+- LÙI: `python3 /usr/local/lib/hgvm-role/hgvm_role.py --config /etc/hgvm-role.json maint on 10m` ;
+  `docker tag hgvm-movie:178-pre-od3 hgvm-movie:178` ; `bash /usr/local/lib/hgvm-role/role-web.sh brain` ; kiểm STANDBY/SCHEDULER/image ;
+  `... maint off`. Không đổi DB.
+
+## Gói ổn định 4 (06/12/2026) – /api/home + GET danh mục ra luồng phụ
+- Nguyên nhân: 12:24:47 vòng sự kiện đứng 1,1 s trong /api/home (catalog.home -> hero_items -> db.q) khi TV gọi /api/home liên tục.
+- Mã: src nhánh `on-dinh-4` e8368db (từ abee60c): async -> def (web.route chạy kiểm quyền + hàm ở threadpool) cho catalog
+  categories/hot/home/browse/search/title_detail/my_list/history/request_search/requests_list/theatrical_list, explore,
+  explore_detail, profiles.list_profiles, youtube.my_requests. tests/test_stability4.py 6 ca; test_stability3 claim nhiều luồng thêm
+  sleep(0.001) (hết chập chờn). Toàn bộ trong image 178-od4 lúc 15:01: 392 đạt, 5 lỗi cũ (lượt 14:27 có thêm
+  test_subtr::test_translate_rotate_pause_resume – phụ thuộc giờ, cũng lỗi trên abee60c; sửa ở gói máy chủ sau).
+- Đo bản sao DB thật (/srv/yt/tmp/ondinh4, không mạng):
+  - 1 CPU, 3 khách gọi liên tục: healthz p99 4,634 -> 0,219 s, ≥ 1 s 193 -> 0, đứng 216 -> 1; NHƯNG /api/home p50 1,85 -> 10,2 s,
+    tổng lượt 966 -> 600 (luồng tranh 1 CPU; vòng sự kiện không còn bị chặn nên healthz được ưu tiên).
+  - 3 CPU, mỗi đường 1 khách cách 1 s (sát thực tế; container thật không giới hạn CPU, 6 nhân): healthz p99 0,675 -> 0,014 s,
+    max 2,0 -> 0,183 s, đứng 25 -> 0, locked 0/0; /api/home p50 0,663 -> 0,675 s, p99 1,169 -> 1,645 s, max 2,009 -> 1,857 s;
+    /api/titles p50 0,663 -> 0,12 s; /api/search p50 0,662 -> 0,299 s.
+- **TRIỂN KHAI 06/12 15:04** (duyệt trước có điều kiện; không sudo; 0 người xem): image hgvm-movie:178-od4 = 093eeeeff24b…
+  (label hgvm.src=e8368db); maint on 10m 15:04:31; tag 178-pre-od4 = 2db299aa88ae… (abee60c); tag 178 = 093eeeef…;
+  role-web.sh brain healthy 15:04:49; kiểm: STANDBY=0 SCHEDULER=1, healthz LAN + VIP ok (max_lag 497 ms lúc khởi động, stalls 0),
+  VIP ở .178, TV không đổi (79c4d49c), /phone/app 37, /tv/app 48; maint off 15:05:01.
+  **MỐC C-7 MỚI: 06/12/2026 15:04:49** (~/hgvm-ha/c7-mark = 1796544289, bản cũ c7-mark.bak-od4; đủ 24 giờ 07/12 15:04:49).
+- LÙI: `python3 /usr/local/lib/hgvm-role/hgvm_role.py --config /etc/hgvm-role.json maint on 10m` ;
+  `sg docker -c 'docker tag hgvm-movie:178-pre-od4 hgvm-movie:178'` ; `sg docker -c 'bash /usr/local/lib/hgvm-role/role-web.sh brain'` ;
+  kiểm STANDBY/SCHEDULER/image ; `... maint off`. Không đổi DB. (role-web.sh cần nhóm docker – chạy trong `sg docker`.)
+- Gói máy chủ sau: tối ưu /api/home (hero_items dùng LIKE, p50 ~0,66 s – nay chỉ chậm chính nó, không chặn vòng sự kiện).
+
 ### Điều kiện C-7 (người dùng chấp nhận 05/12/2026) – đồng hồ tính từ lúc gói ổn định chạy (bước 4)
 **Mốc đồng hồ C-7: Bước 4 xong lúc 07:22 06/12/2026** (container hgvm-movie start 07:21:43, image a69e0596…, healthy;
 STANDBY=0 SCHEDULER=1, user_version 26, cloud_names_item có, TV không đổi). C-7 sớm nhất: 07:22 07/12/2026.
@@ -386,3 +474,58 @@ chỉ đọc). Vẫn 0.9.21/36. CHƯA build/cài/phát hành.
   (86d664b). SAU khi gói ổn định triển khai xong + ổn: hỏi người dùng rồi mới gộp `on-dinh` và `app-m1` vào master
   (hoặc `git -C ~/hgvm-yt/src checkout master`). Kho hạ tầng `~/hgvm-yt` đang ở nhánh `app-m1` (master dd01abf) – gộp/chuyển cũng hỏi trước.
 - Runner nhập trên home: người dùng ĐÃ DỪNG (05/12 đêm), giữ dừng tới khi gói ổn định chạy ổn ≥ 1 giờ; người dùng quyết bật lại.
+
+### Runner home bật lại 17:02 -> dừng 18:36 do nhiệt (06/12/2026)
+- 17:02:18 người dùng bật runner (duyệt kèm điều kiện dừng: nhiệt CPU home ≥ 85 °C, hgvm-tv/hgvm-fwd lỗi hoặc chậm).
+- 17:02–18:33: web p99 ≤ 0,19 s, TV 0 lỗi, chk_web/locked/đứng 0; ~41+ video xong, ~950 chờ. Nhiệt home dao động 72–81 °C.
+- 18:33:17 nhiệt Package 86 °C (đo lại 72/77/85 °C), ffmpeg runner ~110% CPU -> CHẠM ĐIỀU KIỆN DỪNG. 18:36:52 người dùng dừng
+  runner; 18:38 nhiệt 44–45 °C, không còn ffmpeg. Web/TV không bị ảnh hưởng. Hàng đợi giữ nguyên.
+- Trước khi bật lại: cần giới hạn CPU ffmpeg của runner (vd. CPUQuota/nice, ít luồng hơn, hoặc chỉ chạy giờ mát) – đề xuất,
+  người dùng duyệt.
+
+## Trạng thái bàn giao 06/12 tối (ghi 22:40, phiên Claude có thể dừng)
+
+### Đang chạy
+| Máy | Dịch vụ | Ghi chú |
+|---|---|---|
+| .178 (đầu não, giữ VIP .244, prio 150) | hgvm-movie (hgvm-movie:178 = gói 4, e8368db), hgvm-tv, caddy, keepalived, hgvm-role | STANDBY=0, SCHEDULER=1, CLOUD_AUTO=1, YT_TRANSPORT=api, kênh worker fetch/yt-admin/subs/import đều running |
+| .178 | rclone ltta/ltta2024/lttameback/tv1k/tv1k1 (ro) | nhập cloud tự động bật; LTTA_2024 vướng quota Google tới 19:13 (tự hết) |
+| .178 cron | db-sync */5, data-sync 2-59/5, backup-db 03:30, backup-src 03:45, db-backup-nas :17, c7-probe 50 */2 | không đổi |
+| home (secondary) | **hgvm-import-runner – BẬT LẠI 22:25:51** (người dùng), hgvm-role, keepalived, hgvm-fwd, hgvm-gate, NetBird, web home chờ, rclone ×5, cron db/data-sync */5 | runner đang tải yt.fetch: 633 xong, 2119 chờ (22:37); nhiệt 42–48 °C |
+
+### Đang tắt
+- **hgvm-videtect (container trên home, Whisper CPU)** – dừng tay 05/12 16:05 vì CPU home 97 °C. **GIỮ TẮT**: chưa có kế hoạch
+  giới hạn nhiệt; runner đang chạy cùng máy (18:33 đã chạm 86 °C khi chỉ có runner); khi bật, web .178 viet.ingest_detect đọc
+  lại cả vi-detect/results.jsonl (đứng vài giây lúc khởi động/khi file đổi). Nếu sau này bật: trên home `docker start hgvm-videtect`,
+  dừng `docker stop hgvm-videtect`; chỉ bật khi runner dừng và có người canh nhiệt.
+- Không có dịch vụ cloud / YouTube / worker nào khác bị tắt trong ngày (đã kiểm 22:34: systemd, cron, container, settings DB).
+
+### Sự cố 22:28–22:30 (KHÔNG do runner)
+- Vòng sự kiện web .178 đứng 74,3 s và 34,3 s; chk_web lỗi 1 lần 22:30:05 (hồi 22:30:08, VIP KHÔNG chuyển).
+- Nguyên nhân (stack loopwatch): một yêu cầu web "lưu video của kênh" (youtube.save_channel_videos -> _save_batch ->
+  export_queue -> worker_api.enqueue từng việc) chạy NGAY TRÊN vòng sự kiện; hàng chờ yt.fetch tăng ~950 -> 2125.
+- Từ 22:30:13 sạch: healthz qua VIP p50 0,048 s p99 0,084 s (3 phút, 87 mẫu), locked 0, 401/403 0, 409 2 (việc 622 mất lease
+  sau lần dừng 18:36 – vô hại).
+- ⚠ C-7 (mốc 06/12 15:04:49): có sự cố này -> NGƯỜI DÙNG quyết có tính lại mốc hay không (Claude không sửa c7-mark).
+- Việc sau C-7: đưa save_channel_videos/export_queue ra luồng phụ + chèn việc theo lô (gói máy chủ mới).
+
+### Điều kiện dừng khẩn cấp (giữ nguyên)
+chk_web lỗi lặp lại / VIP chuyển, "database is locked", vòng sự kiện đứng > 5 s lặp lại (không phải do thao tác lưu kênh),
+healthz p99 xấu đi rõ (> 0,5 s), nhiệt CPU home ≥ 85 °C, hgvm-tv/hgvm-fwd lỗi hoặc chậm khi đang xem TV.
+
+### Lệnh dừng / lùi
+- Runner (home): `ssh -t home sudo systemctl stop hgvm-import-runner` ; bật lại `... start ...` ; xem `ssh home systemctl status hgvm-import-runner`.
+  Hàng đợi giữ nguyên trong DB khi dừng.
+- Nhiệt home: `ssh home "sensors | grep 'Package id 0'"`.
+- Sức khoẻ web: `curl -s http://192.168.88.178:8090/healthz` (stalls, max_lag_ms); loopwatch: `sg docker -c 'docker logs --since 10m hgvm-movie' | grep loopwatch`.
+- Lùi gói 4 (trên .178, chỉ khi web lỗi do gói): `python3 /usr/local/lib/hgvm-role/hgvm_role.py --config /etc/hgvm-role.json maint on 10m` ;
+  `sg docker -c 'docker tag hgvm-movie:178-pre-od4 hgvm-movie:178'` ; `sg docker -c 'bash /usr/local/lib/hgvm-role/role-web.sh brain'` ;
+  kiểm `docker exec hgvm-movie env | grep -m1 '^HGVM_STANDBY='` (=0) và SCHEDULER=1 ; `... maint off`. KHÔNG `docker compose up`.
+
+### Việc chờ
+- C-7 đủ 24 giờ sớm nhất 07/12 15:04:49 (nếu người dùng không tính lại vì sự cố 22:28). Trước đó KHÔNG triển khai gói máy chủ.
+- Sau C-7 (hỏi người dùng từng việc): gộp nhánh vào master; save_channel_videos ra luồng phụ; /api/home bỏ LIKE; xếp hạng
+  /api/search (phim trước video); test phụ thuộc giờ test_subtr; câu lỗi yt-dlp tiếng Việt; giới hạn CPU ffmpeg runner.
+- App TV 1.9.5 (51, sha 22348ade…, nhánh tv-190 13471da) chờ thử: ~/hgvm-ha/tv-test/request-1.9.5.md (home); chưa phát hành.
+- Yêu cầu yt 13739 (người thử bấm nhầm Lưu) – người dùng từ chối ở Quản trị.
+- Kế hoạch nhiệt cho hgvm-videtect.
